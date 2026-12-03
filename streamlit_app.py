@@ -1,6 +1,6 @@
 import streamlit as st
 
-st.set_page_config(page_title='CINE HUB Preview', layout='wide')
+st.set_page_config(page_title='CINE HUB Fast Preview', layout='wide')
 
 # 세션 상태 초기화
 if 'saved_films' not in st.session_state:
@@ -13,20 +13,19 @@ if 'active_film' not in st.session_state:
 if 'user_level' not in st.session_state:
     st.session_state.user_level = 'intermediate'
 if 'main_nav' not in st.session_state:
-    st.session_state.main_nav = 'home'
+    st.session_state.main_nav = '홈'
 
-# 스타일 설정
+# CSS 스타일링
 st.markdown("""
 <style>
 .stApp { background-color: #101114; color: #f6f5f2; }
-.card { background: #1b1d22; border: 1px solid #303238; border-radius: 8px; padding: 12px; margin-bottom: 10px; }
-.badge { background: #ff7366; color: white; padding: 3px 7px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+.badge { background: #ff7366; color: white; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; }
 </style>
 """, unsafe_allow_html=True)
 
-# 헤더 및 수준별 선택기
 st.title("🎬 CINE HUB V22")
 
+# 1. 사용자 수준 선택기
 with st.expander("🎛️ 앱 UI 접근성 및 수준별 화면 모드 설정", expanded=False):
     c1, c2, c3 = st.columns(3)
     if c1.button("🌱 초보자 모드", use_container_width=True, type="primary" if st.session_state.user_level == 'beginner' else "secondary"):
@@ -36,7 +35,7 @@ with st.expander("🎛️ 앱 UI 접근성 및 수준별 화면 모드 설정", 
     if c3.button("⚡ 고급자 모드", use_container_width=True, type="primary" if st.session_state.user_level == 'advanced' else "secondary"):
         st.session_state.user_level = 'advanced'; st.rerun()
 
-# 네비게이션
+# 2. 메인 네비게이션
 navs = ['홈', 'OTT 검색', '보관함', '수익 관리 (B2B)']
 cols = st.columns(len(navs))
 for idx, name in enumerate(navs):
@@ -47,7 +46,7 @@ for idx, name in enumerate(navs):
 
 st.divider()
 
-# 메인 화면
+# 3. 탭별 화면 전환
 if st.session_state.active_film:
     m = st.session_state.active_film
     if st.button("← 목록으로 돌아가기"):
