@@ -66,6 +66,7 @@ st.markdown("""
 .user-level-box { background: #181a1f; border: 1px solid #2e3138; border-radius: 8px; padding: 12px; margin-bottom: 20px; }
 </style>
 """, unsafe_allow_html=True)
+
 # 3. 헤더 및 접근성/수준별 모드 설정 섹션
 st.title("🎬 CINE HUB V22")
 st.caption("THE WORLD OF FILM & ANIME DISCOVERY — INTEGRATED EDITION")
