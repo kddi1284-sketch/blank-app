@@ -52,8 +52,32 @@ def demo_catalog():
 
 st.markdown("""
 <style>
+/* 기본 앱 바탕색 */
 .stApp { background-color: #101114; color: #f6f5f2; font-family: Pretendard, sans-serif; }
-.badge-vr { background: linear-gradient(135deg, #8a2be2, #4a00e0); color: white; padding: 4px 10px; border-radius: 4px; font-size: 11px; font-weight: bold; letter-spacing: 1px; }
+
+/* 선택 안 된 버튼 (Secondary Button): 어두운 회색 배경 + 선명한 흰색 글씨 */
+.stApp button[kind="secondary"] {
+    background-color: #1f2229 !important;
+    color: #ffffff !important;
+    border: 1px solid #363a45 !important;
+    font-weight: 600 !important;
+}
+.stApp button[kind="secondary"]:hover {
+    background-color: #2b2f3a !important;
+    color: #ff7366 !important;
+    border-color: #ff7366 !important;
+}
+
+/* 선택된 버튼 (Primary Button): 포인트 붉은색/체리색 배경 + 흰색 글씨 */
+.stApp button[kind="primary"] {
+    background-color: #d9383a !important;
+    color: #ffffff !important;
+    border: none !important;
+    font-weight: bold !important;
+}
+
+/* 뱃지 및 카드 스타일 */
+.badge-vr { background: linear-gradient(135deg, #8a2be2, #4a00e0); color: white; padding: 4px 10px; border-radius: 4px; font-size: 11px; font-weight: bold; }
 .badge-ppl { background: #ff7366; color: white; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; }
 .card-ppl { background: #1b1d22; border: 1px solid #303238; border-radius: 10px; padding: 16px; margin-top: 15px; }
 </style>
