@@ -59,6 +59,7 @@ st.markdown("""
 .card-ppl { background: #1b1d22; border: 1px solid #303238; border-radius: 10px; padding: 16px; margin-top: 15px; }
 </style>
 """, unsafe_allow_html=True)
+
 st.title("🎬 CINE HUB V22")
 st.caption("THE WORLD OF FILM & ANIME DISCOVERY — FULL INTEGRATED EDITION")
 
@@ -163,6 +164,7 @@ elif st.session_state.main_nav == '장르 탐색':
             st.markdown(f"**{f['title']}**")
             if st.button("상세보기", key=f"exp_btn_{f['id']}", use_container_width=True):
                 st.session_state.active_film = f; st.rerun()
+                
 elif st.session_state.main_nav == '공개 예정':
     st.subheader("📅 개봉 및 방영 예정 캘린더")
     st.info("2026년 하반기 CINE HUB 개봉 예정작 트렌드 라인업입니다.")
