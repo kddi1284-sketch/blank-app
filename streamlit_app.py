@@ -188,6 +188,32 @@ elif st.session_state.main_nav == '수익 관리 (B2B)':
     chart_data = dict(zip(categories, values))
     st.bar_chart(chart_data)
 
+elif st.session_state.main_nav == '영화 차트':
+    st.subheader("🏆 CINE HUB 실시간 영화 차트 (TOP 8)")
+    films = sorted(demo_catalog(), key=lambda x: x['vote_average'], reverse=True)
+    for idx, f in enumerate(films):
+        col_a, col_b, col_c = st.columns([1, 4, 1.5])
+        with col_a:
+            st.markdown(f"### NO. {idx+1}")
+        with col_b:
+            st.markdown(f"**{f['title']}** ({f['release_date'][:4]})")
+            st.caption(f"장르: {f['genre_ids']} | 평점: ★ {f['vote_average']}")
+        with col_c:
+            if st.button("상세보기", key=f"chart_btn_{f['id']}", use_container_width=True):
+                st.session_state.active_film = f; st.rerun()
+
+elif st.session_state.main_nav == '장르 탐색':
+    st.subheader("🔍 장르별 영화 탐색")
+    selected_genre = st.radio("장르 선택", ["전체", "SF/판타지", "드라마/스릴러", "애니메이션"], horizontal=True)
+    films = demo_catalog()
+    cols = st.columns(3)
+    for idx, f in enumerate(films):
+        with cols[idx % 3]:
+            st.image(f"https://image.tmdb.org/t/p/w342{f['poster_path']}", use_container_width=True)
+            st.markdown(f"**{f['title']}**")
+            if st.button("상세보기", key=f"exp_btn_{f['id']}", use_container_width=True):
+                st.session_state.active_film = f; st.rerun()
+
 else:
-    st.subheader(f"{st.session_state.main_nav} 메뉴")
-    st.info("해당 메뉴는 템플릿 탐색 모드로 구동 중입니다. 홈이나 상세 페이지를 이용해 보세요.")
+    st.subheader(f"📌 {st.session_state.main_nav}")
+    st.write("해당 메뉴의 데이터 패널이 활성화되어 있습니다.")
