@@ -185,9 +185,8 @@ elif st.session_state.main_nav == '수익 관리 (B2B)':
     categories = ['SF/판타지', '스릴러', '애니메이션', '드라마', '액션']
     values = [45, 30, 60, 25, 40]
     
-    fig = go.Figure(go.Bar(x=categories, y=values, marker_color='#ff7366'))
-    fig.update_layout(paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font_color='#ffffff', height=300)
-    st.plotly_chart(fig, use_container_width=True)
+    chart_data = dict(zip(categories, values))
+    st.bar_chart(chart_data)
 
 else:
     st.subheader(f"{st.session_state.main_nav} 메뉴")
