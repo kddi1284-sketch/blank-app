@@ -39,16 +39,31 @@ DEMO_RAW = [
     (496243,'기생충','Parasite','2019','KR',[18,53],8.5,'/7BsvSuDQuoqhWmU2fL7W2GOcZHU.jpg','/TU9NIjwzjoKPwQHoHshkFcQUCG.jpg','서로 다른 두 가족의 만남이 예기치 않은 사건으로 이어진다.', False, "짜파구리 명품 조리 세트", "24,900원", "https://www.nongshim.com"),
     (155,'다크 나이트','The Dark Knight','2008','US',[28,80],8.5,'/qJ2tW6WMUDux911r6m7haRef0WH.jpg','/hqkIcbrOHL86UncnHIsHVcVmzue.jpg','고담시의 질서와 정의를 둘러싼 이야기.', True, "배트모빌 1:18 다이캐스트 피규어", "189,000원", "https://mouldking.com"),
     (372058,'너의 이름은.','君の名は。','2016','JP',[16,10749],8.5,'/q719jXXEzOoYaps6babgKnONONX.jpg','/dIWwZW7dJJtqC6CgWzYkNVKIUm8.jpg','서로의 일상을 경험하게 된 두 사람이 인연을 찾아간다.', False, "미츠하의 매듭실 팔찌 피규어 한정판", "35,000원", "https://toho.co.jp"),
-    (129,'센과 치히로의 행방불명','千と千尋の神隠し','2001','JP',[16,14],8.5,'/39wmItIWsg5sZMyRUHLkBg8tzsC.jpg','', '낯선 세계에 들어선 치히로가 가족과 일상을 되찾기 위해 모험한다.', True, "가오나시 저금통 자동 피규어", "42,000원", "https://ghibli.jp"),
+    (129,'센과 치히로의 행방불명','千と千尋の神隠し','2001','JP',[16,14],8.5,'/39wmItIWsg5sZMyRUHLkBg8tzsC.jpg','/bA8q7q9399SydN5YmN0x2p0g7g0.jpg', '낯선 세계에 들어선 치히로가 가족과 일상을 되찾기 위해 모험한다.', True, "가오나시 저금통 자동 피규어", "42,000원", "https://ghibli.jp"),
     (670,'올드보이','Oldboy','2003','KR',[53,9648],8.2,'/pWDtjs568ZfOTMbURQBYuT4Qxka.jpg','','오랜 시간 갇혀 있던 남자가 자신을 둘러싼 미스터리를 추적한다.', False, "장도리 레플리카 한정판 패키지", "79,000원", "https://cjent.com"),
     (122906,'어바웃 타임','About Time','2013','GB',[10749,18],7.9,'/iR1bVfURbN7r1C46WHFbwCkVve.jpg','','시간을 되돌릴 수 있는 능력을 통해 일상의 의미를 발견한다.', False, "메리 웨딩 레드 드레스 디자인 굿즈", "120,000원", "https://universalpictures.com"),
     (101,'레옹','Léon','1994','FR',[28,18],8.3,'/yI6X2cCM5YPJtxMhUd3dPGqDAhw.jpg','','서로 다른 두 사람의 만남과 변화에 관한 이야기.', True, "마틸다 초커 & 화분 키트", "29,000원", "https://gaumont.fr"),
 ]
 
-def esc(x): return html.escape(str(x if x is not None else ''), quote=True)
-def tr(*values): return values[0]
 def demo_catalog():
-    return [dict(id=i,title=ko,original_title=en,original_language={'KR':'ko','JP':'ja','FR':'fr'}.get(c,'en'),release_date=y,origin_country=[c],genre_ids=g,vote_average=s,poster_path=p,backdrop_path=b,overview=o,is_vr=vr,ppl_name=pn,ppl_price=pp,ppl_link=pl,_demo=True) for i,ko,en,y,c,g,s,p,b,o,vr,pn,pp,pl in DEMO_RAW]
+    # 포스터 백업 처리 로직 추가 (URL 엑스박스 방지)
+    backup_posters = {
+        157336: "https://m.media-amazon.com/images/M/MV5BZjdkOTU3MDktN2IxOS00OGEyLWFmMjktY2FiMmZkNWIyODZiXkEyXkFqcGdeQXVyMTMxODk2OTU@._V1_.jpg",
+        129: "https://m.media-amazon.com/images/M/MV5BMjlmZmI5MDctTIyOS00YjFlLTgyNDktMTMzYjhiNDhlMGU7XkEyXkFqcGdeQXVyMTMxODk2OTU@._V1_.jpg"
+    }
+    
+    catalog = []
+    for i,ko,en,y,c,g,s,p,b,o,vr,pn,pp,pl in DEMO_RAW:
+        poster_url = backup_posters.get(i, f"https://image.tmdb.org/t/p/w500{p}")
+        catalog.append(dict(
+            id=i, title=ko, original_title=en,
+            original_language={'KR':'ko','JP':'ja','FR':'fr'}.get(c,'en'),
+            release_date=y, origin_country=[c], genre_ids=g, vote_average=s,
+            poster_path=poster_url if poster_url.startswith('http') else p,
+            backdrop_path=b, overview=o, is_vr=vr, ppl_name=pn, ppl_price=pp, ppl_link=pl,
+            _demo=True
+        ))
+    return catalog
 
 st.markdown("""
 <style>
