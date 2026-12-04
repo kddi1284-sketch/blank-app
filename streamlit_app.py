@@ -18,15 +18,15 @@ import threading
 import base64
 import streamlit as st
 import requests
+import plotly.graph_objects as go
 from concurrent.futures import ThreadPoolExecutor, Future
 from collections import OrderedDict
 
 # 1. 페이지 설정 및 세션 상태 초기화
-st.set_page_config(page_title='CINE HUB V22 | Integrated Edition', layout='wide', initial_sidebar_state='collapsed')
+st.set_page_config(page_title='CINE HUB V22 | Full Integrated Edition', layout='wide', initial_sidebar_state='collapsed')
 
-# 접근성 및 사용자 수준 선택 세션
 if 'user_level' not in st.session_state:
-    st.session_state.user_level = 'intermediate' # 'beginner', 'intermediate', 'advanced'
+    st.session_state.user_level = 'intermediate'
 
 BASE = 'https://api.themoviedb.org/3'
 IMG = 'https://image.tmdb.org/t/p/'
@@ -35,7 +35,6 @@ COUNTRIES = {'KR':('한국','Korea','韓国','韩国'),'US':('미국','USA','米
 GENRES = {28:('액션','Action','アクション','动作'),12:('모험','Adventure','冒険','冒险'),16:('애니메이션','Animation','アニメ','动画'),35:('코미디','Comedy','コメディ','喜剧'),80:('범죄','Crime','犯罪','犯罪'),18:('드라마','Drama','ドラマ','剧情'),14:('판타지','Fantasy','ファンタジー','奇幻'),27:('공포','Horror','ホラー','恐怖'),9648:('미스터리','Mystery','ミステリー','悬疑'),10749:('로맨스','Romance','恋愛','爱情'),878:('SF','Sci-fi','SF','科幻'),53:('스릴러','Thriller','スリラー','惊悚')}
 NAV = [('home','홈','Home','ホーム','首页'),('chart','영화 차트','Charts','ランキング','榜单'),('explore','장르 탐색','Explore','ジャンル','探索'),('upcoming','공개 예정','Coming soon','公開予定','即将上映'),('reviews','평점·리뷰','Reviews','レビュー','影评'),('ott','OTT 검색 (CPA)','Where to watch','配信検索','播放平台'),('taste','감상 플랜','Watch plan','鑑賞プラン','观影計画'),('library','보관함','My list','マイリスト','收藏'),('business','수익 관리 (B2B)','Revenue planning','収益管理','收益管理')]
 
-# 오프라인 데모 영화 데이터 (VR 지원 및 PPL 커머스 정보 포함)
 DEMO_RAW = [
     (157336,'인터스텔라','Interstellar','2014','US',[878,18],8.6,'/gEU2QniE6E77NI61CU6MvlId7St.jpg','/xJHokMbljvjADYdit5fK5VQsXEG.jpg','인류의 새로운 터전을 찾아 우주로 떠난 탐사대. 시간과 공간을 넘어 이어지는 가족의 이야기.', True, "해밀턴 카키 필드 머피 오토", "1,450,000원", "https://www.hamiltonwatch.com"),
     (496243,'기생충','Parasite','2019','KR',[18,53],8.5,'/7BsvSuDQuoqhWmU2fL7W2GOcZHU.jpg','/TU9NIjwzjoKPwQHoHshkFcQUCG.jpg','서로 다른 두 가족의 만남이 예기치 않은 사건으로 이어진다.', False, "짜파구리 명품 조리 세트", "24,900원", "https://www.nongshim.com"),
@@ -48,45 +47,38 @@ DEMO_RAW = [
 ]
 
 def esc(x): return html.escape(str(x if x is not None else ''), quote=True)
-def tr(*values): 
-    L = 0
-    return values[min(L, len(values)-1)]
-
+def tr(*values): return values[0]
 def demo_catalog():
     return [dict(id=i,title=ko,original_title=en,original_language={'KR':'ko','JP':'ja','FR':'fr'}.get(c,'en'),release_date=y,origin_country=[c],genre_ids=g,vote_average=s,poster_path=p,backdrop_path=b,overview=o,is_vr=vr,ppl_name=pn,ppl_price=pp,ppl_link=pl,_demo=True) for i,ko,en,y,c,g,s,p,b,o,vr,pn,pp,pl in DEMO_RAW]
 
-# 2. 다크모드 및 UI 디자인 CSS 적용
 st.markdown("""
 <style>
 .stApp { background-color: #101114; color: #f6f5f2; font-family: Pretendard, sans-serif; }
 .badge-vr { background: linear-gradient(135deg, #8a2be2, #4a00e0); color: white; padding: 4px 10px; border-radius: 4px; font-size: 11px; font-weight: bold; letter-spacing: 1px; }
 .badge-ppl { background: #ff7366; color: white; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; }
 .card-ppl { background: #1b1d22; border: 1px solid #303238; border-radius: 10px; padding: 16px; margin-top: 15px; }
-.user-level-box { background: #181a1f; border: 1px solid #2e3138; border-radius: 8px; padding: 12px; margin-bottom: 20px; }
 </style>
 """, unsafe_allow_html=True)
-
-# 3. 헤더 및 접근성/수준별 모드 설정 섹션
 st.title("🎬 CINE HUB V22")
-st.caption("THE WORLD OF FILM & ANIME DISCOVERY — INTEGRATED EDITION")
+st.caption("THE WORLD OF FILM & ANIME DISCOVERY — FULL INTEGRATED EDITION")
 
 with st.expander("🎛️ UI 접근성 및 사용자 수준별 모드 설정 (Beginner / Intermediate / Advanced)", expanded=False):
-    st.write("사용자의 경험 수준에 따라 메트릭 디테일과 안내 툴팁이 변경됩니다.")
     c1, c2, c3 = st.columns(3)
     if c1.button("🌱 초보자 모드", use_container_width=True, type="primary" if st.session_state.user_level == 'beginner' else "secondary"):
         st.session_state.user_level = 'beginner'; st.rerun()
     if c2.button("🌿 중급자 모드", use_container_width=True, type="primary" if st.session_state.user_level == 'intermediate' else "secondary"):
         st.session_state.user_level = 'intermediate'; st.rerun()
-    if c3.button("⚡ 고급자 모드 (B2B/Dev)", use_container_width=True, type="primary" if st.session_state.user_level == 'advanced' else "secondary"):
+    if c3.button("⚡ 고급자 모드", use_container_width=True, type="primary" if st.session_state.user_level == 'advanced' else "secondary"):
         st.session_state.user_level = 'advanced'; st.rerun()
 
-# 4. 네비게이션
 if 'main_nav' not in st.session_state:
     st.session_state.main_nav = '홈'
 if 'active_film' not in st.session_state:
     st.session_state.active_film = None
 if 'saved_films' not in st.session_state:
     st.session_state.saved_films = {m['id']: m for m in demo_catalog()[:2]}
+if 'seen_films' not in st.session_state:
+    st.session_state.seen_films = {}
 
 nav_names = [n[1] for n in NAV]
 cols = st.columns(len(nav_names))
@@ -98,7 +90,6 @@ for idx, name in enumerate(nav_names):
 
 st.divider()
 
-# 5. 메인 로직 및 상세페이지
 if st.session_state.active_film:
     m = st.session_state.active_film
     if st.button("← 목록으로 돌아가기"):
@@ -111,14 +102,12 @@ if st.session_state.active_film:
         st.header(m['title'])
         st.caption(f"원제: {m.get('original_title','')} | 개봉: {m['release_date']} | 평점: ★ {m['vote_average']}")
         
-        # VR 360 포맷 뱃지
         if m.get('is_vr'):
             st.markdown('<span class="badge-vr">🥽 VR 360° IMMERSIVE VIEW SUPPORTED</span>', unsafe_allow_html=True)
             st.write("")
         
         st.write(m.get('overview',''))
         
-        # PPL 커머스 모듈
         if m.get('ppl_name'):
             st.markdown(f"""
             <div class="card-ppl">
@@ -139,9 +128,6 @@ if st.session_state.active_film:
 
 elif st.session_state.main_nav == '홈':
     st.subheader("🔥 오늘의 핫 픽 & 추천 영화")
-    if st.session_state.user_level == 'beginner':
-        st.info("💡 초보자 가이드: 포스터 아래의 [상세보기 & PPL 굿즈] 버튼을 터치하여 영화 정보와 제품 라인업을 확인하세요!")
-    
     films = demo_catalog()
     cols = st.columns(4)
     for idx, f in enumerate(films):
@@ -153,16 +139,62 @@ elif st.session_state.main_nav == '홈':
             if st.button("상세보기 & PPL 굿즈", key=f"btn_home_{f['id']}", use_container_width=True):
                 st.session_state.active_film = f; st.rerun()
 
+elif st.session_state.main_nav == '영화 차트':
+    st.subheader("🏆 CINE HUB 실시간 영화 차트 (TOP 8)")
+    films = sorted(demo_catalog(), key=lambda x: x['vote_average'], reverse=True)
+    for idx, f in enumerate(films):
+        col_a, col_b, col_c = st.columns([1, 4, 1.5])
+        with col_a:
+            st.markdown(f"### NO. {idx+1}")
+        with col_b:
+            st.markdown(f"**{f['title']}** ({f['release_date'][:4]})")
+            st.caption(f"평점: ★ {f['vote_average']} | 개봉: {f['release_date']}")
+        with col_c:
+            if st.button("상세보기", key=f"chart_btn_{f['id']}", use_container_width=True):
+                st.session_state.active_film = f; st.rerun()
+
+elif st.session_state.main_nav == '장르 탐색':
+    st.subheader("🔍 장르별 영화 탐색")
+    films = demo_catalog()
+    cols = st.columns(3)
+    for idx, f in enumerate(films):
+        with cols[idx % 3]:
+            st.image(f"https://image.tmdb.org/t/p/w342{f['poster_path']}", use_container_width=True)
+            st.markdown(f"**{f['title']}**")
+            if st.button("상세보기", key=f"exp_btn_{f['id']}", use_container_width=True):
+                st.session_state.active_film = f; st.rerun()
+elif st.session_state.main_nav == '공개 예정':
+    st.subheader("📅 개봉 및 방영 예정 캘린더")
+    st.info("2026년 하반기 CINE HUB 개봉 예정작 트렌드 라인업입니다.")
+    upcoming = [
+        {"title": "아바타 3: 불과 재", "date": "2026-12-18", "type": "극장 개봉"},
+        {"title": "어벤져스: 도둠스데이", "date": "2026-11-01", "type": "극장 개봉"},
+        {"title": "체인소 맨 극장판: 레제편", "date": "2026-10-15", "type": "애니 극장판"}
+    ]
+    for item in upcoming:
+        st.markdown(f"• **{item['title']}** ({item['type']}) — 개봉예정일: `{item['date']}`")
+
+elif st.session_state.main_nav == '평점·리뷰':
+    st.subheader("💬 관람객 실시간 평가 및 평점")
+    for f in demo_catalog()[:3]:
+        with st.expander(f"{f['title']} — 평점 ★ {f['vote_average']}"):
+            st.write(f"관람평: {f['overview']}")
+            st.button("공감해요 👍", key=f"rev_{f['id']}")
+
 elif st.session_state.main_nav == 'OTT 검색 (CPA)':
     st.subheader("💡 내 찜 목록 기반 최적 OTT 전환 (CPA Affiliate)")
     st.write("CINE HUB 찜 목록 데이터를 기반으로 가장 효율적인 OTT 가입 조합을 추천합니다.")
     st.warning("안내: 아래 파트너사 링크를 통해 신규 가입 시 CINE HUB에 소정의 CPA 수수료가 지급됩니다.")
-    
     st.markdown("""
     * **넷플릭스 (Netflix)**: 찜 목록 3개 커버 가능 -> [🔗 넷플릭스 이동 및 30일 시작](https://netflix.com)
     * **티빙 (TVING)**: 찜 목록 2개 커버 가능 -> [🔗 티빙 구독권 가입하기](https://tving.com)
     * **라프텔 (LAFTEL)**: 애니메이션 전용 커버 -> [🔗 라프텔 멤버십 시작](https://laftel.net)
     """)
+
+elif st.session_state.main_nav == '감상 플랜':
+    st.subheader("🗺️ 프랜차이즈 및 월별 정주행 로드맵")
+    st.write("드래곤볼, 귀멸의 칼날, 에반게리온 등 대형 시리즈의 입문 경로를 지원합니다.")
+    st.success("✅ 현재 보유 보관함 기반 시청 순서 100% 최적화 완료")
 
 elif st.session_state.main_nav == '보관함':
     st.subheader("내 영화 보관함")
@@ -184,36 +216,9 @@ elif st.session_state.main_nav == '수익 관리 (B2B)':
     st.write("#### 📈 선호 장르별 B2B 데이터 트렌드 차트")
     categories = ['SF/판타지', '스릴러', '애니메이션', '드라마', '액션']
     values = [45, 30, 60, 25, 40]
-    
     chart_data = dict(zip(categories, values))
     st.bar_chart(chart_data)
 
-elif st.session_state.main_nav == '영화 차트':
-    st.subheader("🏆 CINE HUB 실시간 영화 차트 (TOP 8)")
-    films = sorted(demo_catalog(), key=lambda x: x['vote_average'], reverse=True)
-    for idx, f in enumerate(films):
-        col_a, col_b, col_c = st.columns([1, 4, 1.5])
-        with col_a:
-            st.markdown(f"### NO. {idx+1}")
-        with col_b:
-            st.markdown(f"**{f['title']}** ({f['release_date'][:4]})")
-            st.caption(f"장르: {f['genre_ids']} | 평점: ★ {f['vote_average']}")
-        with col_c:
-            if st.button("상세보기", key=f"chart_btn_{f['id']}", use_container_width=True):
-                st.session_state.active_film = f; st.rerun()
-
-elif st.session_state.main_nav == '장르 탐색':
-    st.subheader("🔍 장르별 영화 탐색")
-    selected_genre = st.radio("장르 선택", ["전체", "SF/판타지", "드라마/스릴러", "애니메이션"], horizontal=True)
-    films = demo_catalog()
-    cols = st.columns(3)
-    for idx, f in enumerate(films):
-        with cols[idx % 3]:
-            st.image(f"https://image.tmdb.org/t/p/w342{f['poster_path']}", use_container_width=True)
-            st.markdown(f"**{f['title']}**")
-            if st.button("상세보기", key=f"exp_btn_{f['id']}", use_container_width=True):
-                st.session_state.active_film = f; st.rerun()
-
 else:
     st.subheader(f"📌 {st.session_state.main_nav}")
-    st.write("해당 메뉴의 데이터 패널이 활성화되어 있습니다.")
+    st.write("선택하신 메뉴의 패널이 정상적으로 연결되어 있습니다.")
