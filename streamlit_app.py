@@ -155,14 +155,44 @@ elif st.session_state.main_nav == '영화 차트':
 
 elif st.session_state.main_nav == '장르 탐색':
     st.subheader("🔍 장르별 영화 탐색")
+    
+    # 1. 장르 선택 버튼 필터 (세션 상태 유지)
+    if 'selected_genre' not in st.session_state:
+        st.session_state.selected_genre = '전체'
+        
+    genre_options = ["전체", "SF/판타지", "드라마/스릴러", "애니메이션", "액션/모험"]
+    g_cols = st.columns(len(genre_options))
+    for g_idx, g_name in enumerate(genre_options):
+        if g_cols[g_idx].button(g_name, key=f"g_btn_{g_idx}", use_container_width=True, 
+                                type="primary" if st.session_state.selected_genre == g_name else "secondary"):
+            st.session_state.selected_genre = g_name
+            st.rerun()
+            
+    st.caption(f"현재 선택된 장르: **{st.session_state.selected_genre}**")
+    st.divider()
+    
+    # 2. 장르별 필터링 로직
     films = demo_catalog()
-    cols = st.columns(3)
-    for idx, f in enumerate(films):
-        with cols[idx % 3]:
-            st.image(f"https://image.tmdb.org/t/p/w342{f['poster_path']}", use_container_width=True)
-            st.markdown(f"**{f['title']}**")
-            if st.button("상세보기", key=f"exp_btn_{f['id']}", use_container_width=True):
-                st.session_state.active_film = f; st.rerun()
+    if st.session_state.selected_genre == "SF/판타지":
+        films = [f for f in films if 878 in f['genre_ids'] or 14 in f['genre_ids']]
+    elif st.session_state.selected_genre == "드라마/스릴러":
+        films = [f for f in films if 18 in f['genre_ids'] or 53 in f['genre_ids']]
+    elif st.session_state.selected_genre == "애니메이션":
+        films = [f for f in films if 16 in f['genre_ids']]
+    elif st.session_state.selected_genre == "액션/모험":
+        films = [f for f in films if 28 in f['genre_ids'] or 12 in f['genre_ids']]
+        
+    # 3. 필터링된 결과 화면 출력
+    if not films:
+        st.info("해당 장르에 속한 추천 영화가 없습니다.")
+    else:
+        cols = st.columns(3)
+        for idx, f in enumerate(films):
+            with cols[idx % 3]:
+                st.image(f"https://image.tmdb.org/t/p/w342{f['poster_path']}", use_container_width=True)
+                st.markdown(f"**{f['title']}** (★ {f['vote_average']})")
+                if st.button("상세보기 & PPL", key=f"exp_btn_{f['id']}", use_container_width=True):
+                    st.session_state.active_film = f; st.rerun()
                 
 elif st.session_state.main_nav == '공개 예정':
     st.subheader("📅 개봉 및 방영 예정 캘린더")
