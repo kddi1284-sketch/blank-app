@@ -18,7 +18,6 @@ import threading
 import base64
 import streamlit as st
 import requests
-import plotly.graph_objects as go
 from concurrent.futures import ThreadPoolExecutor, Future
 from collections import OrderedDict
 
