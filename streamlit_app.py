@@ -136,7 +136,7 @@ if st.session_state.active_film:
     
     col1, col2 = st.columns([1, 2.5])
     with col1:
-        st.image(f"https://image.tmdb.org/t/p/w500{m['poster_path']}", use_container_width=True)
+        st.image(f['poster_path'] if str(f['poster_path']).startswith('http') else f"https://image.tmdb.org/t/p/w342{f['poster_path']}", use_container_width=True)
     with col2:
         st.header(m['title'])
         st.caption(f"원제: {m.get('original_title','')} | 개봉: {m['release_date']} | 평점: ★ {m['vote_average']}")
@@ -171,7 +171,7 @@ elif st.session_state.main_nav == '홈':
     cols = st.columns(4)
     for idx, f in enumerate(films):
         with cols[idx % 4]:
-            st.image(f"https://image.tmdb.org/t/p/w342{f['poster_path']}", use_container_width=True)
+            st.image(f['poster_path'] if str(f['poster_path']).startswith('http') else f"https://image.tmdb.org/t/p/w342{f['poster_path']}", use_container_width=True)
             st.markdown(f"**{f['title']}** (★ {f['vote_average']})")
             if f.get('is_vr'):
                 st.markdown('<span class="badge-vr">🥽 VR 지원</span>', unsafe_allow_html=True)
@@ -228,7 +228,7 @@ elif st.session_state.main_nav == '장르 탐색':
         cols = st.columns(3)
         for idx, f in enumerate(films):
             with cols[idx % 3]:
-                st.image(f"https://image.tmdb.org/t/p/w342{f['poster_path']}", use_container_width=True)
+                st.image(f['poster_path'] if str(f['poster_path']).startswith('http') else f"https://image.tmdb.org/t/p/w342{f['poster_path']}", use_container_width=True)
                 st.markdown(f"**{f['title']}** (★ {f['vote_average']})")
                 if st.button("상세보기 & PPL", key=f"exp_btn_{f['id']}", use_container_width=True):
                     st.session_state.active_film = f; st.rerun()
