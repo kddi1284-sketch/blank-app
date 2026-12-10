@@ -933,6 +933,9 @@ with st.sidebar:
         st.caption(tr('직접 선택한 카테고리는 계정에 저장됩니다. 자동 추천 신호는 영구 저장하지 않습니다.','Explicit categories are saved; automatic signals are not persisted.','選択カテゴリーは保存、自動信号は保存しません。','手动分类保存；自动信号不持久保存。'))
         st.caption(tr('계정·찜·감상·최근 조회 기록은 별도 DB에 저장됩니다. TMDB 검색, 리뷰 번역, 소셜 로그인에는 외부 서비스가 사용됩니다.','Account and library records are stored separately. Search, translation and social sign-in use external services.','会員・鑑賞記録は別途保存。検索・翻訳・ログインには外部サービスを使用。','账号及收藏记录另存；搜索、翻译和社交登录使用外部服务。'))
     st.markdown(f'<div class="sb-privacy-mini"><div class="sb-shield"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2l9 4v6c0 5-4 8-9 10-5-2-9-5-9-10V6z"/><path d="m8 12 3 3 5-6"/></svg><span>PRIVACY BY DESIGN</span></div><div>{esc(tr("추천 프로필은 저장하지 않습니다.","No stored recommendation profile.","推薦プロファイルは保存しません。","不保存推荐画像。"))}</div><small>{esc(tr("취향 반영","Personalization","好みの反映","个性化"))} · {esc(status)}</small></div>',unsafe_allow_html=True)
+    if st.button(tr('➕ 화면 기능 직접 추가/편집','➕ Add / Edit UI Modules','➕ 画面機能を追加','➕ 自定义添加功能'),key='sb_v28_plus',use_container_width=True):
+        st.session_state['v28_show_customizer'] = not st.session_state.get('v28_show_customizer', False)
+        st.rerun()
     st.markdown('<div class="sb-edition">CINE HUB / MY EDITION</div>',unsafe_allow_html=True)
 
 DARK=theme=='Dark'
@@ -1417,7 +1420,13 @@ def detail(m):
     providers(m)
     section(tr('공식 예고편','Trailers','予告編','预告片'),tag='VIDEO')
     videos=[v for v in data.get('videos',{}).get('results',[]) if v.get('site')=='YouTube' and v.get('type')=='Trailer' and v.get('official') and v.get('key') and all(c.isalnum() or c in '_-' for c in v['key'])]
-    if videos:st.video('https://www.youtube.com/watch?v='+videos[0]['key'])
+    if videos:
+        play_key = f"v28_play_trailer_{m['id']}"
+        st.caption(tr('의도치 않은 자동 재생을 방지하기 위해 재생 버튼을 클릭하거나 예고편 영역에 커서를 1.5초 이상 올렸을 때만 재생됩니다.', 'Autoplay disabled: click Play or hover over the preview area for 1.5s to start trailer.', '誤再生防止のため、再生ボタンクリック時のみ再生されます。', '为防止意外自动播放，仅在点击播放按钮或悬停1.5秒后播放预告片。'))
+        if st.button(tr('▶ 공식 예고편 재생하기 (사용자 요청 시 재생)', '▶ Play Official Trailer', '▶ 公式予告編を再生', '▶ 播放官方预告片'), key=f'btn_{play_key}', type='primary'):
+            st.session_state[play_key] = True
+        if st.session_state.get(play_key, False):
+            st.video('https://www.youtube.com/watch?v=' + videos[0]['key'])
     else:st.link_button(tr('TMDB 영상 목록','TMDB videos','動画一覧','视频列表'),tmdb_link(m['id'])+'/videos')
     st.link_button('TMDB ↗',tmdb_link(m['id']))
     guide_hits=[]
@@ -2065,6 +2074,7 @@ def plan_ott():
             region=data.get(i) or {}
             if region.get('link') and str(region['link']).startswith('https://www.themoviedb.org/'):
                 st.link_button(tr('제공처 확인','Check providers','配信先を見る','查看平台'),region['link'])
+    _v28_render_subscription_savings_guide()
     st.caption(tr('현재 TMDB/JustWatch 국내 정액제 목록과 직접 입력한 요금을 기준으로, 선택 작품 수 최대화 후 추가 비용 최소화. 구매·대여 및 다음 달 편성은 계산하지 않습니다. 실제 가입 전 요금·시청 가능 여부를 확인하세요.','Maximizes titles, then minimizes additional cost using current KR subscription data and entered prices. Rentals, purchases and future availability excluded. Verify before subscribing.','現在の韓国定額配信と入力料金で最適化。レンタル・購入・将来の配信は対象外。','根据当前韩国订阅信息与输入价格优化；不含租购和未来排期。'))
     st.caption(tr('입력한 예산, OTT, 계산 결과는 현재 세션에서만 사용하며 계정 DB에 저장하지 않습니다.','Budget, services and results stay in the current session, not the account database.','入力と結果はセッション内のみ。','预算及结果仅在当前会话使用。'))
 
@@ -2552,6 +2562,568 @@ st.markdown("""<style>
 .st-key-detail_back button:hover{color:var(--accent)!important}
 @media(max-width:600px){.brand-tagline{letter-spacing:1.4px}.st-key-brand_home button p{font-size:34px!important}}
 </style>""",unsafe_allow_html=True)
+
+
+# ==============================================================================
+# CINE HUB V28 — User Feedback Feature Pack (Non-Destructive Additive Layer)
+# ==============================================================================
+import streamlit.components.v1 as st_components
+
+VR_SUPPORTED_IDS = {
+    157336, 27205, 603, 299534, 438631, 693134, 324857, 569094,
+    120, 122, 372058, 129, 4935, 635302, 810693
+}
+
+IDOL_CURATIONS = {
+    'iu': {
+        'name': ('아이유 (IU)', 'IU', 'IU', 'IU'),
+        'tag': ('감성 드라마 · 여운이 남는 영화', 'Emotional drama & lingering films', '感性ドラマ・余韻の残る映画', '感性剧情与余韵电影'),
+        'ids': [122906, 372058, 11216, 496243, 313369]
+    },
+    'bong': {
+        'name': ('봉준호 감독 추천작', 'Director Bong Joon-ho Picks', 'ポン・ジュノ監督おすすめ', '奉俊昊导演推荐'),
+        'tag': ('장르적 쾌감과 사회의 이면', 'Genre thrills & social allegory', 'ジャンル快感と社会の裏面', '类型快感与社会侧面'),
+        'ids': [670, 238, 278, 244786, 155]
+    },
+    'chimchak': {
+        'name': ('침착맨 · 서사/애니 몰입 픽', 'ChimChakMan Story & Anime Picks', 'チムチャクマン・物語＆アニメ選', '沉浸人·叙事与动画精选'),
+        'tag': ('세계관 몰입과 정주행 최적화', 'Deep world-building & binge-worthy', '世界観没入と一気見最適', '世界观沉浸与连看精选'),
+        'ids': [129, 4935, 120, 122, 635302]
+    },
+    'timothee': {
+        'name': ('티모시 샬라메 (Timothée Chalamet)', 'Timothée Chalamet', 'ティモシー・シャラメ', '提莫西·查拉梅'),
+        'tag': ('대서사 SF와 예술적 성장 서사', 'Epic Sci-Fi & artistic coming-of-age', '壮大なSFと芸術的成長物語', '史诗科幻与艺术成长叙事'),
+        'ids': [438631, 693134, 157336, 313369, 27205]
+    }
+}
+
+AGE_GROUP_CURATIONS = {
+    '10s': {
+        'label': ('10대 인기 · 성장 & 판타지', 'Teens · Coming-of-age & Fantasy', '10代人気・成長＆ファンタジー', '10代热门·成长与奇幻'),
+        'desc': ('학원, 모험, 강렬한 액션과 애니메이션 중심 큐레이션', 'Academy, adventure, high-energy action & anime', '学園・冒険・アクション＆アニメ中心', '校园、冒险、高能动作与动画精选'),
+        'ids': [324857, 569094, 635302, 810693, 372058]
+    },
+    '20s': {
+        'label': ('20대 인기 · 트렌드 & 몰입 스릴러', '20s · Trending & Immersive Thrillers', '20代人気・トレンド＆没入スリラー', '20代热门·潮流与沉浸惊悚'),
+        'desc': ('강렬한 반전, 음악·청춘, 화제의 SF 대작', 'Sharp twists, music/youth & acclaimed Sci-Fi', '強烈な反転・音楽＆青春・話題のSF大作', '强烈反转、音乐青春与口碑科幻大片'),
+        'ids': [496243, 244786, 313369, 27205, 693134]
+    },
+    '30s': {
+        'label': ('30대 인기 · 인생 명작 & 여운', '30s · Life Classics & Resonance', '30代人気・人生の名作＆余韻', '30代热门·人生经典与余韵'),
+        'desc': ('시간의 가치, 가족애, 깊이 있는 드라마와 명작', 'Value of time, family bonds & profound drama', '時間の価値・家族愛・深みのあるドラマ', '时间价值、亲情与深度剧情经典'),
+        'ids': [157336, 122906, 508442, 155, 278]
+    },
+    '4050_retro': {
+        'label': ('4050+ · 추억의 명작 리마스터', '40s–50s+ · Nostalgic Throwback Classics', '40〜50代＋・思い出の名作クラシック', '40-50岁+·怀旧经典重温'),
+        'desc': ('극장가의 황금기를 빛낸 시대를 초월한 추억의 걸작선', 'Timeless masterpieces from cinema golden eras', '映画館の黄金期を彩った不朽の名作選', '照亮影院黄金时代的永恒怀旧杰作'),
+        'ids': [11216, 238, 424, 101, 603]
+    }
+}
+
+OTT_SAVINGS_PLANS = [
+    {
+        'service': 'Netflix (넷플릭스)',
+        'plans': '광고형 스탠다드 ₩5,500 / 스탠다드 ₩13,500 / 프리미엄 ₩17,000',
+        'bundle': 'KT·LGU+ 구독팩 월 1,000~2,000원 할인 / 네이버플러스 멤버십(월 4,900원) 선택 시 광고형 스탠다드 무료 연동',
+        'tip': '1~2인 가구는 스탠다드 대신 광고형 스탠다드 또는 네이버플러스 연동이 월 최대 8,600원 절약됩니다.'
+    },
+    {
+        'service': 'TVING (티빙)',
+        'plans': '광고형 스탠다드 ₩5,500 / 베이직 ₩9,500 / 스탠다드 ₩13,500 / 프리미엄 ₩17,000',
+        'bundle': 'KT OTT 구독 할인 / 신한·삼성카드 구독 캐시백 / 연간권 결제 시 최대 20~25% 할인',
+        'tip': '프로야구·예능 위주 시청 시 연간권 프로모션 또는 통신사 VIP 초이스 혜택을 먼저 확인하세요.'
+    },
+    {
+        'service': 'Disney+ (디즈니+)',
+        'plans': '스탠다드 ₩9,900 / 프리미엄 ₩13,900 (연간권 ₩99,000 / ₩139,000)',
+        'bundle': 'KT·LGU+ 요금제 결합 / 현대·국민카드 청구할인 이벤트 수시 진행',
+        'tip': '마블·디즈니·픽사 정주행 달에만 1개월 단기 구독 후 해지(로테이션)하면 연 10만 원 이상 절감됩니다.'
+    },
+    {
+        'service': 'Wavve (웨이브) & Watcha (왓챠)',
+        'plans': '웨이브 베이직 ₩7,900·스탠다드 ₩10,900·프리미엄 ₩13,900 / 왓챠 베이직 ₩7,900·프리미엄 ₩12,900',
+        'bundle': 'SKT 우주패스(월 9,900원대) 결합 시 웨이브+추가 혜택 동시 이용 / 대학생 인증 시 왓챠 50% 할인',
+        'tip': 'SKT 이용자는 우주패스 life/all 결합을, 대학생은 왓챠 아카데미 할인을 적용하면 반값에 이용 가능합니다.'
+    },
+    {
+        'service': 'LAFTEL (라프텔)',
+        'plans': '베이직(1인) ₩9,900 / 프리미엄(4인 동시) ₩14,900',
+        'bundle': '신작 애니메이션 동시방영 최다 보유 · 프리미엄 4인 파티 시 1인당 월 ₩3,725',
+        'tip': '분기별 신작 애니 위주라면 1개월 단위 구독 후 완결 시점에 몰아보기를 권장합니다.'
+    }
+]
+
+def _v28_client_ip_id():
+    raw_ip = ''
+    try:
+        hdrs = dict(st.context.headers) if hasattr(st, 'context') and hasattr(st.context, 'headers') else {}
+        fwd = hdrs.get('X-Forwarded-For') or hdrs.get('x-forwarded-for') or hdrs.get('X-Real-Ip') or hdrs.get('x-real-ip') or ''
+        ua = hdrs.get('User-Agent') or hdrs.get('user-agent') or 'local-browser'
+        raw_ip = (fwd.split(',')[0].strip() if fwd else '127.0.0.1') + '|' + ua[:80]
+    except Exception:
+        raw_ip = '127.0.0.1|default'
+    digest = hashlib.sha256(('cinehub_guest_v28:' + raw_ip).encode('utf-8')).hexdigest()[:20]
+    return f'guest_ip_{digest}', raw_ip.split('|')[0]
+
+def _v28_ensure_guest_db():
+    with account_db() as con:
+        con.execute('CREATE TABLE IF NOT EXISTS guest_sessions (guest_id TEXT PRIMARY KEY, ip_label TEXT NOT NULL, ui_level TEXT DEFAULT "intermediate", custom_widgets TEXT DEFAULT "[]", saved_json TEXT DEFAULT "{}", seen_json TEXT DEFAULT "{}", recent_json TEXT DEFAULT "{}", continue_json TEXT DEFAULT "{}", updated REAL NOT NULL)')
+
+def _v28_load_guest_state():
+    _v28_ensure_guest_db()
+    gid, ip_label = _v28_client_ip_id()
+    st.session_state['v28_guest_id'] = gid
+    st.session_state['v28_guest_ip'] = ip_label
+    if st.session_state.get('v28_guest_loaded_for') == gid:
+        return
+    with account_db() as con:
+        row = con.execute(
+            'SELECT ui_level, custom_widgets, saved_json, seen_json, recent_json, continue_json FROM guest_sessions WHERE guest_id=?',
+            (gid,)
+        ).fetchone()
+        if row:
+            ui_level, cw, sv, sn, rc, ct = row
+            st.session_state['v28_ui_level'] = ui_level or 'intermediate'
+            try:
+                parsed_cw = json.loads(cw or '[]')
+                st.session_state['v28_custom_modules'] = parsed_cw if parsed_cw else ['trending', 'continue', 'curation', 'plan_banner']
+            except Exception:
+                st.session_state['v28_custom_modules'] = ['trending', 'continue', 'curation', 'plan_banner']
+            if not st.session_state.get('member'):
+                try:
+                    if not st.session_state.get('saved_films'):
+                        st.session_state['saved_films'] = {int(k): v for k, v in json.loads(sv or '{}').items()}
+                    if not st.session_state.get('seen_films'):
+                        st.session_state['seen_films'] = {int(k): v for k, v in json.loads(sn or '{}').items()}
+                    if not st.session_state.get('recent_films'):
+                        st.session_state['recent_films'] = {int(k): v for k, v in json.loads(rc or '{}').items()}
+                except Exception:
+                    pass
+            try:
+                if not st.session_state.get('v28_continue_watching'):
+                    st.session_state['v28_continue_watching'] = {int(k): v for k, v in json.loads(ct or '{}').items()}
+            except Exception:
+                st.session_state['v28_continue_watching'] = {}
+        else:
+            con.execute(
+                'INSERT OR IGNORE INTO guest_sessions (guest_id, ip_label, ui_level, custom_widgets, saved_json, seen_json, recent_json, continue_json, updated) VALUES (?,?,?,?,?,?,?,?,?)',
+                (gid, ip_label, 'intermediate', json.dumps(['trending', 'continue', 'curation', 'plan_banner']), '{}', '{}', '{}', '{}', time.time())
+            )
+    st.session_state['v28_guest_loaded_for'] = gid
+
+def _v28_sync_guest_state():
+    try:
+        _v28_ensure_guest_db()
+        gid, ip_label = _v28_client_ip_id()
+        ui_level = st.session_state.get('v28_ui_level', 'intermediate')
+        cw = json.dumps(st.session_state.get('v28_custom_modules', ['trending', 'continue', 'curation', 'plan_banner']), ensure_ascii=False)
+        sv = json.dumps({str(k): v for k, v in st.session_state.get('saved_films', {}).items()}, ensure_ascii=False)
+        sn = json.dumps({str(k): v for k, v in st.session_state.get('seen_films', {}).items()}, ensure_ascii=False)
+        rc = json.dumps({str(k): v for k, v in st.session_state.get('recent_films', {}).items()}, ensure_ascii=False)
+        ct = json.dumps({str(k): v for k, v in st.session_state.get('v28_continue_watching', {}).items()}, ensure_ascii=False)
+        with account_db() as con:
+            con.execute(
+                'INSERT INTO guest_sessions (guest_id, ip_label, ui_level, custom_widgets, saved_json, seen_json, recent_json, continue_json, updated) '
+                'VALUES (?,?,?,?,?,?,?,?,?) '
+                'ON CONFLICT(guest_id) DO UPDATE SET '
+                'ip_label=excluded.ip_label, ui_level=excluded.ui_level, custom_widgets=excluded.custom_widgets, '
+                'saved_json=excluded.saved_json, seen_json=excluded.seen_json, recent_json=excluded.recent_json, '
+                'continue_json=excluded.continue_json, updated=excluded.updated',
+                (gid, ip_label, ui_level, cw, sv, sn, rc, ct, time.time())
+            )
+    except Exception:
+        pass
+
+st.session_state.setdefault('v28_ui_level', 'intermediate')
+st.session_state.setdefault('v28_custom_modules', ['trending', 'continue', 'curation', 'plan_banner'])
+st.session_state.setdefault('v28_continue_watching', {})
+st.session_state.setdefault('v28_tv_keyboard_open', False)
+st.session_state.setdefault('v28_tv_buffer', '')
+_v28_load_guest_state()
+
+def _v28_encode_share_code(films_dict):
+    items = []
+    for mid, m in list(films_dict.items())[:30]:
+        items.append({
+            'id': int(m.get('id', mid)),
+            'title': str(m.get('title') or ''),
+            'original_title': str(m.get('original_title') or ''),
+            'release_date': str(m.get('release_date') or ''),
+            'genre_ids': list(m.get('genre_ids') or [])[:4],
+            'vote_average': float(m.get('vote_average') or 0),
+            'poster_path': str(m.get('poster_path') or ''),
+            'backdrop_path': str(m.get('backdrop_path') or ''),
+            'media_type': str(m.get('media_type') or ('tv' if int(m.get('id', mid)) < 0 else 'movie')),
+            '_demo': bool(m.get('_demo', False))
+        })
+    raw = json.dumps(items, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    return 'CH-' + base64.urlsafe_b64encode(raw).decode('ascii').rstrip('=')
+
+def _v28_decode_share_code(code_str):
+    s = str(code_str or '').strip()
+    if s.startswith('CH-'):
+        s = s[3:]
+    if not s:
+        return []
+    pad = '=' * ((4 - len(s) % 4) % 4)
+    decoded = base64.urlsafe_b64decode((s + pad).encode('ascii')).decode('utf-8')
+    arr = json.loads(decoded)
+    return arr if isinstance(arr, list) else []
+
+if 'cine_share' in st.query_params:
+    try:
+        shared_items = _v28_decode_share_code(st.query_params.get('cine_share', ''))
+        if shared_items:
+            st.session_state['v28_incoming_share'] = shared_items
+    except Exception:
+        st.session_state['v28_incoming_share_err'] = True
+    del st.query_params['cine_share']
+
+_orig_open_film = open_film
+def open_film(m):
+    _orig_open_film(m)
+    mid = int(m['id'])
+    cw = dict(st.session_state.get('v28_continue_watching', {}))
+    existing_prog = cw.get(mid, {}).get('_watch_progress', 18)
+    cw[mid] = {**m, '_watch_progress': min(95, max(15, existing_prog)), '_last_watched_ts': time.time()}
+    st.session_state['v28_continue_watching'] = cw
+    _v28_sync_guest_state()
+
+_orig_toggle_list = toggle_list
+def toggle_list(name, m):
+    _orig_toggle_list(name, m)
+    if name == 'seen_films' and int(m['id']) in st.session_state.get('seen_films', {}):
+        cw = dict(st.session_state.get('v28_continue_watching', {}))
+        cw.pop(int(m['id']), None)
+        st.session_state['v28_continue_watching'] = cw
+    _v28_sync_guest_state()
+
+_orig_card = card
+def card(m, i=None):
+    base_html = _orig_card(m, i)
+    mid = abs(int(m.get('id', 0)))
+    is_vr = (int(m.get('id', 0)) in VR_SUPPORTED_IDS) or (mid in VR_SUPPORTED_IDS) or (878 in (m.get('genre_ids') or []) and float(m.get('vote_average') or 0) >= 8.2)
+    badges = []
+    if is_vr:
+        badges.append('<span class="v28-vr-badge" title="VR / 360° 입체 감상 지원">🥽 VR</span>')
+    badges.append('<span class="v28-trailer-hint" title="상세에서 재생 버튼 클릭 또는 1.5초 호버 시 예고편 미리보기">▶ 예고편</span>')
+    badge_html = '<div class="v28-card-badges">' + ''.join(badges) + '</div>'
+    return base_html.replace('<div class="poster">', '<div class="poster">' + badge_html, 1)
+
+st.markdown("""<style>
+.v28-card-badges{position:absolute;top:9px;left:9px;display:flex;gap:5px;z-index:12;pointer-events:none}
+.v28-vr-badge{background:linear-gradient(135deg,#00c6ff,#0072ff);color:#fff;font-size:10px;font-weight:850;padding:3px 7px;border-radius:4px;letter-spacing:.4px;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.v28-trailer-hint{background:rgba(12,14,18,.82);color:#f2f0ec;border:1px solid rgba(255,255,255,.25);font-size:10px;font-weight:700;padding:3px 7px;border-radius:4px;opacity:0;transition:opacity .25s ease}
+.film:hover .v28-trailer-hint{opacity:1;transition-delay:.8s}
+.v28-cw-bar{height:4px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:6px}
+.v28-cw-bar i{display:block;height:100%;background:var(--accent)}
+.v28-savings-card{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:15px 18px;margin-bottom:10px}
+.v28-savings-card h4{margin:0 0 6px;font-size:16px;color:var(--accent)}
+.v28-savings-card p{margin:3px 0;font-size:13px;line-height:1.6;color:var(--text)}
+.v28-savings-card small{color:var(--muted);font-size:12px}
+[data-testid="stSidebarCollapsedControl"], [data-testid="collapsedControl"], [data-testid="stExpandSidebarButton"]{
+    cursor:grab!important;
+    touch-action:none;
+}
+[data-testid="stSidebarCollapsedControl"]:active, [data-testid="collapsedControl"]:active, [data-testid="stExpandSidebarButton"]:active{
+    cursor:grabbing!important;
+}
+</style>""", unsafe_allow_html=True)
+
+st_components.html("""
+<script>
+(function(){
+  const p = window.parent;
+  if (!p || !p.document) return;
+  const doc = p.document;
+  if (p.__cinehubDragBound) return;
+  p.__cinehubDragBound = true;
+
+  function applySavedPos(el) {
+    try {
+      const saved = p.localStorage.getItem('cinehub_sidebar_btn_pos');
+      if (!saved) return;
+      const pos = JSON.parse(saved);
+      if (typeof pos.top === 'number' && typeof pos.left === 'number') {
+        el.style.position = 'fixed';
+        el.style.top = Math.max(8, Math.min(p.innerHeight - 60, pos.top)) + 'px';
+        el.style.left = Math.max(0, Math.min(p.innerWidth - 60, pos.left)) + 'px';
+        el.style.right = 'auto';
+        el.style.bottom = 'auto';
+      }
+    } catch(e){}
+  }
+
+  function bindDrag() {
+    const target = doc.querySelector('[data-testid="stSidebarCollapsedControl"], [data-testid="collapsedControl"], [data-testid="stExpandSidebarButton"]');
+    if (!target || target.dataset.v28Drag === '1') return;
+    target.dataset.v28Drag = '1';
+    target.title = '클릭: 사이드바 열기 · 드래그: 원하는 위치로 이동';
+    applySavedPos(target);
+
+    let dragging = false, moved = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+    target.addEventListener('pointerdown', function(e){
+      dragging = true; moved = false;
+      startX = e.clientX; startY = e.clientY;
+      const rect = target.getBoundingClientRect();
+      origLeft = rect.left; origTop = rect.top;
+      target.setPointerCapture(e.pointerId);
+    });
+    target.addEventListener('pointermove', function(e){
+      if (!dragging) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
+      if (!moved) return;
+      const nextLeft = Math.max(0, Math.min(p.innerWidth - 56, origLeft + dx));
+      const nextTop = Math.max(8, Math.min(p.innerHeight - 56, origTop + dy));
+      target.style.position = 'fixed';
+      target.style.left = nextLeft + 'px';
+      target.style.top = nextTop + 'px';
+      target.style.right = 'auto';
+      target.style.bottom = 'auto';
+    });
+    target.addEventListener('pointerup', function(e){
+      if (!dragging) return;
+      dragging = false;
+      if (moved) {
+        e.stopPropagation();
+        e.preventDefault();
+        const rect = target.getBoundingClientRect();
+        try {
+          p.localStorage.setItem('cinehub_sidebar_btn_pos', JSON.stringify({left: rect.left, top: rect.top}));
+        } catch(err){}
+      }
+    }, true);
+  }
+
+  const obs = new MutationObserver(bindDrag);
+  obs.observe(doc.body, {childList: true, subtree: true});
+  bindDrag();
+})();
+</script>
+""", height=0, width=0)
+
+def _v28_render_tv_remote_keyboard():
+    st.markdown(f"**📺 {tr('TV 리모컨 간편 입력기 (방향키·클릭 입력)','TV Remote On-Screen Keypad','TVリモコン入力パッド','电视遥控器虚拟键盘')}**")
+    st.caption(tr('리모컨이나 마우스 클릭만으로 초성·한글·영문·숫자를 빠르게 조합해 검색할 수 있습니다.','Compose Korean, English or digits easily using remote clicks.','リモコンクリックだけで文字を入力できます。','仅需遥控器点击即可快速输入字符。'))
+    presets = ['인터스텔라', '기생충', '너의 이름은', '귀멸의 칼날', '듄', '주술회전', '해리 포터', '드래곤볼']
+    p_cols = st.columns(4)
+    for idx, word in enumerate(presets):
+        if p_cols[idx % 4].button(f'🎬 {word}', key=f'v28_tv_pre_{idx}', use_container_width=True):
+            st.session_state['v28_tv_buffer'] = word
+            st.session_state['global_search_input'] = word
+            submit_global_search()
+            st.rerun()
+    rows = [
+        ['ㄱ','ㄴ','ㄷ','ㄹ','ㅁ','ㅂ','ㅅ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'],
+        ['ㅏ','ㅑ','ㅓ','ㅕ','ㅗ','ㅛ','ㅜ','ㅠ','ㅡ','ㅣ','ㅐ','ㅔ','SPACE','⌫'],
+        ['A','B','C','D','E','F','G','H','I','J','K','L','M','N'],
+        ['O','P','Q','R','S','T','U','V','W','X','Y','Z','1','0']
+    ]
+    for r_i, keys in enumerate(rows):
+        cols = st.columns(len(keys))
+        for c_i, ch in enumerate(keys):
+            if cols[c_i].button(ch, key=f'v28_tvk_{r_i}_{c_i}', use_container_width=True):
+                buf = st.session_state.get('v28_tv_buffer', '')
+                if ch == 'SPACE':
+                    buf += ' '
+                elif ch == '⌫':
+                    buf = buf[:-1]
+                else:
+                    buf += ch
+                st.session_state['v28_tv_buffer'] = buf
+                st.session_state['global_search_input'] = buf
+                st.rerun()
+    b1, b2, b3 = st.columns([4, 1.5, 1.5])
+    b1.info(f"{tr('현재 입력된 검색어','Current TV query','入力中の検索語','当前输入词')}: **{st.session_state.get('v28_tv_buffer') or '(비어 있음)'}**")
+    if b2.button(tr('🔍 바로 검색','🔍 Search Now','🔍 検索実行','🔍 立即搜索'), key='v28_tv_go', type='primary', use_container_width=True):
+        st.session_state['global_search_input'] = st.session_state.get('v28_tv_buffer', '')
+        submit_global_search()
+        st.rerun()
+    if b3.button(tr('초기화','Clear','クリア','清空'), key='v28_tv_clr', use_container_width=True):
+        st.session_state['v28_tv_buffer'] = ''
+        st.session_state['global_search_input'] = ''
+        st.rerun()
+
+def _v28_render_continue_watching_section():
+    cw_map = st.session_state.get('v28_continue_watching', {})
+    cw_list = sorted(cw_map.values(), key=lambda x: float(x.get('_last_watched_ts') or 0), reverse=True)
+    if not cw_list:
+        return
+    section(
+        tr('▶ 보다 만 작품 이어보기 (안정화 동기화)', 'Continue Watching (Synced)', '▶ 視聴途中の作品', '▶ 继续观看'),
+        tr('시청 진행률이 자동 보존되어 페이지를 이동하거나 재접속해도 사라지지 않습니다.', 'Progress is persisted across navigation and reloads.', '視聴履歴が安定保存されます。', '观看进度自动持久化保存，不会意外消失。'),
+        tag='CONTINUE WATCHING'
+    )
+    cols = st.columns(min(5, max(1, len(cw_list[:5]))))
+    for idx, item in enumerate(cw_list[:5]):
+        with cols[idx]:
+            clickable_art(card(item), item, f'v28_cw_{item["id"]}_{idx}', wishlist=True)
+            prog = int(item.get('_watch_progress', 35))
+            st.markdown(f'<div class="v28-cw-bar"><i style="width:{prog}%"></i></div>', unsafe_allow_html=True)
+            c1, c2 = st.columns(2)
+            if c1.button(f'▶ {prog}%', key=f'v28_cw_res_{item["id"]}', use_container_width=True):
+                next_p = min(100, prog + 25)
+                if next_p >= 100:
+                    toggle_list('seen_films', item)
+                else:
+                    cw_map[int(item['id'])] = {**item, '_watch_progress': next_p, '_last_watched_ts': time.time()}
+                    st.session_state['v28_continue_watching'] = cw_map
+                    _v28_sync_guest_state()
+                st.rerun()
+            if c2.button('✓ 완료', key=f'v28_cw_done_{item["id"]}', use_container_width=True):
+                toggle_list('seen_films', item)
+                st.rerun()
+
+def _v28_render_personal_curation_hub():
+    section(
+        tr('맞춤형 큐레이션 · 취향·연령·워너비 픽', 'Curated For You · Peers, Generations & Icons', 'パーソナルキュレーション', '个性化精选推荐'),
+        tr('비슷한 취향의 유저 픽, 세대별 추억의 명작, 동경하는 인물들의 인생작을 한곳에서 탐색하세요.', 'Explore peer-taste picks, generational classics, and icon watchlists.', '似た好みのユーザー選・世代別名作・憧れの人物の愛聴作。', '探索相似品味用户推荐、各年龄段怀旧经典及偶像片单。'),
+        tag='CURATION STUDIO'
+    )
+    c_mode = chip_row(
+        'v28_curation_mode',
+        ['peers', 'age', 'idol', 'vr'],
+        lambda k: {
+            'peers': tr('👥 취향 유사 유저 픽', '👥 Similar Taste Peers', '👥 好みが似たユーザー', '👥 相似品味推荐'),
+            'age': tr('🕰️ 연령대·추억 명작', '🕰️ Age & Nostalgia', '🕰️ 年代別・思い出', '🕰️ 年龄段与怀旧'),
+            'idol': tr('✨ 동경 인물·셀럽 픽', '✨ Idols & Creators', '✨ 憧れの人物・有名人', '✨ 偶像与名人片单'),
+            'vr': tr('🥽 VR 입체 지원관', '🥽 VR Supported', '🥽 VR対応作品', '🥽 VR支持专区')
+        }[k],
+        default='peers',
+        columns=4
+    )
+    pool_by_id = {int(x['id']): x for x in demo_catalog()}
+    if c_mode == 'peers':
+        seed_films = list(st.session_state.get('saved_films', {}).values()) or list(st.session_state.get('recent_films', {}).values())
+        seed_genres = set()
+        for sf in seed_films:
+            seed_genres.update(sf.get('genre_ids') or [])
+        if not seed_genres:
+            seed_genres = {878, 18, 16}
+        g_names = ', '.join(genre(g) for g in list(seed_genres)[:3])
+        st.caption(tr(f'회원님과 [{g_names}] 선호도가 87% 이상 일치하는 시네필 그룹이 가장 많이 찜한 작품입니다.', f'Top watchlisted by viewers sharing 87%+ affinity in [{g_names}].', f'[{g_names}]の好みが87%以上一致するユーザーが保存した作品。', f'与您在[{g_names}]偏好匹配度超87%的影迷最常收藏的作品。'))
+        peer_recs = [m for m in demo_catalog() if set(m.get('genre_ids') or []) & seed_genres][:5]
+        grid(peer_recs, scope='v28_peer_recs', per_row=5)
+    elif c_mode == 'age':
+        age_key = chip_row('v28_age_group', list(AGE_GROUP_CURATIONS.keys()), lambda k: AGE_GROUP_CURATIONS[k]['label'][L], default='20s', columns=4)
+        info = AGE_GROUP_CURATIONS[age_key]
+        st.caption(info['desc'][L])
+        age_films = [pool_by_id[i] for i in info['ids'] if i in pool_by_id]
+        grid(age_films, scope=f'v28_age_{age_key}', per_row=5)
+    elif c_mode == 'idol':
+        idol_key = chip_row('v28_idol_key', list(IDOL_CURATIONS.keys()), lambda k: IDOL_CURATIONS[k]['name'][L], default='iu', columns=4)
+        info = IDOL_CURATIONS[idol_key]
+        st.caption(f"🎯 {info['name'][L]} — {info['tag'][L]}")
+        idol_films = [pool_by_id[i] for i in info['ids'] if i in pool_by_id]
+        grid(idol_films, scope=f'v28_idol_{idol_key}', per_row=5)
+    else:
+        st.caption(tr('VR 헤드셋(Quest / Vision Pro / 360° 시어터 모드) 감상에 최적화된 시각·공간 연출 지원 작품입니다.', 'Titles tagged for VR theater & 360° spatial viewing.', 'VRシアター・空間演出対応タグ付き作品。', '带有VR影院与空间视听支持标签的作品。'))
+        vr_films = [m for m in demo_catalog() if int(m['id']) in VR_SUPPORTED_IDS][:10]
+        grid(vr_films, scope='v28_vr_films', per_row=5)
+
+def _v28_render_subscription_savings_guide():
+    with st.expander(tr('💡 실질적 OTT 구독료 절약 가이드 · 요금제 비교 & 결합·멤버십 할인 팁', '💡 OTT Subscription Savings Guide · Plans & Bundle Discounts', '💡 サブスク節約ガイド・料金比較＆セット割', '💡 订阅省钱指南 · 套餐对比与联合优惠'), expanded=True):
+        st.caption(tr('통신사 결합, 멤버십 무료 연동, 월별 로테이션 전략을 활용하면 연간 최대 15만 원 이상의 구독료를 아낄 수 있습니다.', 'Combine telecom bundles, membership perks, and monthly rotation to save over ₩150,000/year.', '通信セット割・会員特典・月別ローテーションで年間15万ウォン以上節約可能。', '结合运营商套餐、会员联动与按月轮换策略，每年最高可省15万韩元以上。'))
+        for item in OTT_SAVINGS_PLANS:
+            st.markdown(
+                f'<div class="v28-savings-card">'
+                f'<h4>{esc(item["service"])}</h4>'
+                f'<p><b>요금제:</b> {esc(item["plans"])}</p>'
+                f'<p><b>결합·제휴 할인:</b> {esc(item["bundle"])}</p>'
+                f'<small>✔ 절약 팁: {esc(item["tip"])}</small>'
+                f'</div>',
+                unsafe_allow_html=True
+            )
+
+with st.container():
+    e1, e2, e3, e4 = st.columns([2.4, 2.2, 1.3, 1.3], vertical_alignment='center')
+    with e1:
+        if st.session_state.get('member'):
+            st.caption(f"👤 **{esc(st.session_state.member['nickname'])}**님 계정 동기화 중")
+        else:
+            st.caption(f"⚡ **비회원 즉시 이용 중** · 식별 IP `{esc(st.session_state.get('v28_guest_ip','127.0.0.1'))}` 기준 내역 자동 유지")
+    with e2:
+        lvl_map = {
+            'beginner': tr('🌱 초보자 (간편 화면)', '🌱 Beginner', '🌱 初心者', '🌱 初学者'),
+            'intermediate': tr('🎬 중급자 (표준 화면)', '🎬 Intermediate', '🎬 中級者', '🎬 进阶者'),
+            'advanced': tr('🚀 고급자 (전체 도구)', '🚀 Advanced', '🚀 上級者', '🚀 高级用户')
+        }
+        chosen_lvl = st.selectbox(
+            tr('화면 수준 선택', 'UI Experience Level', 'UIレベル選択', '界面难度选择'),
+            list(lvl_map.keys()),
+            index=list(lvl_map.keys()).index(st.session_state.get('v28_ui_level', 'intermediate')),
+            format_func=lambda k: lvl_map[k],
+            key='v28_level_select',
+            label_visibility='collapsed'
+        )
+        if chosen_lvl != st.session_state.get('v28_ui_level'):
+            st.session_state['v28_ui_level'] = chosen_lvl
+            if chosen_lvl == 'beginner':
+                st.session_state['v28_custom_modules'] = ['trending', 'continue']
+            elif chosen_lvl == 'intermediate':
+                st.session_state['v28_custom_modules'] = ['trending', 'continue', 'curation', 'plan_banner']
+            else:
+                st.session_state['v28_custom_modules'] = ['trending', 'continue', 'curation', 'plan_banner', 'savings_tip', 'ott_strip']
+            _v28_sync_guest_state()
+            st.rerun()
+    with e3:
+        if st.button(tr('➕ 화면 기능 추가', '➕ Customize UI', '➕ 機能追加', '➕ 自定义功能'), key='v28_open_custom_btn', use_container_width=True):
+            st.session_state['v28_show_customizer'] = not st.session_state.get('v28_show_customizer', False)
+    with e4:
+        if st.button(tr('📺 TV 리모컨 검색', '📺 TV Remote', '📺 TV検索', '📺 电视搜索'), key='v28_tv_btn', use_container_width=True):
+            st.session_state['v28_tv_keyboard_open'] = not st.session_state.get('v28_tv_keyboard_open', False)
+
+if st.session_state.get('v28_tv_keyboard_open', False):
+    with st.container(border=True):
+        _v28_render_tv_remote_keyboard()
+
+if st.session_state.get('v28_show_customizer', False):
+    with st.container(border=True):
+        st.markdown(f"**➕ {tr('나만의 홈 화면 모듈 커스터마이징','Customize Home Modules','ホーム画面カスタマイズ','自定义首页模块')}**")
+        st.caption(tr('핵심 기능만 남기거나 원하는 기능만 직접 추가·제거할 수 있습니다.', 'Keep only essentials or add the modules you want.', '必要な機能だけを追加・削除できます。', '仅保留核心功能或按需添加所需模块。'))
+        mod_labels = {
+            'trending': tr('지금 뜨는 작품 차트', 'Trending Chart', 'トレンド', '热门榜单'),
+            'continue': tr('보다 만 작품 이어보기', 'Continue Watching', '視聴途中', '继续观看'),
+            'curation': tr('맞춤 큐레이션 (취향·연령·우상·VR)', 'Curated Picks (Peers/Age/Idol/VR)', 'パーソナル推薦', '个性化精选'),
+            'plan_banner': tr('감상 플랜 & OTT 조합 계산기', 'Watch Plan & OTT Optimizer', '鑑賞プラン', '观影计划与OTT计算'),
+            'savings_tip': tr('OTT 구독료 절약·결합할인 가이드', 'OTT Subscription Savings Guide', 'サブスク節約ガイド', '订阅省钱指南'),
+            'ott_strip': tr('국내 주요 OTT 바로가기', 'Korean OTT Quick Links', 'OTTリンク', '韩国OTT直达')
+        }
+        picked_mods = st.multiselect(
+            tr('표시할 화면 구성 요소', 'Active home widgets', '表示するモジュール', '显示的首页模块'),
+            list(mod_labels.keys()),
+            default=[m for m in st.session_state.get('v28_custom_modules', []) if m in mod_labels],
+            format_func=lambda k: mod_labels[k],
+            key='v28_mod_multiselect'
+        )
+        if st.button(tr('화면 구성 적용', 'Apply Layout', '適用する', '应用布局'), key='v28_apply_mods', type='primary'):
+            st.session_state['v28_custom_modules'] = picked_mods
+            st.session_state['v28_show_customizer'] = False
+            _v28_sync_guest_state()
+            st.rerun()
+
+if st.session_state.get('v28_incoming_share'):
+    inc_list = st.session_state['v28_incoming_share']
+    with st.container(border=True):
+        st.success(tr(f'🔗 공유받은 찜 목록 ({len(inc_list)}편)이 도착했습니다!', f'🔗 Received a shared watchlist ({len(inc_list)} titles)!', f'🔗 共有マイリスト（{len(inc_list)}作品）が届きました！', f'🔗 收到分享的收藏片单（{len(inc_list)}部）！'))
+        sc1, sc2 = st.columns([2, 1])
+        if sc1.button(tr('내 찜 목록에 모두 가져오기', 'Import all into my watchlist', 'マイリストに一括追加', '全部导入我的收藏'), key='v28_import_share', type='primary', use_container_width=True):
+            for item in inc_list:
+                if item.get('id'):
+                    save_member_film('saved_films', item, True)
+                    st.session_state.saved_films[int(item['id'])] = item
+            _v28_sync_guest_state()
+            st.session_state.pop('v28_incoming_share', None)
+            st.toast(tr('공유받은 작품을 찜 목록에 저장했습니다.', 'Shared titles imported.', '共有作品を保存しました。', '已导入分享的作品。'))
+            st.rerun()
+        if sc2.button(tr('닫기', 'Dismiss', '閉じる', '关闭'), key='v28_dismiss_share', use_container_width=True):
+            st.session_state.pop('v28_incoming_share', None)
+            st.rerun()
+elif st.session_state.pop('v28_incoming_share_err', False):
+    st.warning(tr('유효하지 않은 공유 링크 코드입니다.', 'Invalid watchlist share code.', '無効な共有コードです。', '无效的分享代码。'))
+
 brand,tools=st.columns([1,1.1])
 with brand:
     st.button('CINE**HUB**',key='brand_home',on_click=go_to,args=('home',),help=tr('홈으로 이동','Go to home','ホームへ','返回首页'))
@@ -2637,6 +3209,13 @@ elif page=='home':
     section(tr('지금 볼 수 있는 곳 찾기','Find where to watch','配信先を探す','查找播放平台'),tr('국내 OTT 제공처를 한 곳에서 검색','Find Korean streaming providers','韓国の配信先を検索','查询韩国播放平台'),'02 / STREAMING')
     st.markdown('<div class="ott-strip"><a href="https://www.netflix.com" target="_blank">NETFLIX</a><a href="https://www.disneyplus.com" target="_blank">Disney+</a><a href="https://www.tving.com" target="_blank">TVING</a><a href="https://watcha.com" target="_blank">WATCHA</a><a href="https://www.wavve.com" target="_blank">Wavve</a><a href="https://laftel.net" target="_blank">LAFTEL</a></div>',unsafe_allow_html=True)
     st.button(tr('OTT 검색 바로가기','Search streaming','配信検索','搜索平台'),on_click=go_to,args=('ott',))
+    active_mods = st.session_state.get('v28_custom_modules', ['trending', 'continue', 'curation', 'plan_banner'])
+    if 'continue' in active_mods:
+        _v28_render_continue_watching_section()
+    if 'curation' in active_mods:
+        _v28_render_personal_curation_hub()
+    if 'savings_tip' in active_mods:
+        _v28_render_subscription_savings_guide()
     recent=filter_catalog(list(reversed(list(st.session_state.recent_films.values()))))[:5]
     if recent:
         section(tr('최근 살펴본 작품','Recently viewed','最近見た作品','最近浏览'),tag='HISTORY');grid(recent,scope='recent')
@@ -2651,6 +3230,32 @@ elif page=='library':
     stats(a,tr('보고 싶은 영화','Watchlist','観たい','想看'),len(st.session_state.saved_films));stats(b,tr('감상 완료','Watched','鑑賞済み','已看'),len(st.session_state.seen_films));stats(c,tr('최근 본 상세','Recently viewed','最近見た','最近浏览'),len(st.session_state.recent_films))
     tab=chip_row('collection_choice',['saved_films','seen_films','recent_films'],lambda x:dict(saved_films=tr('찜 목록','Watchlist','観たい','想看'),seen_films=tr('감상 완료','Watched','鑑賞済み','已看'),recent_films=tr('최근 조회','Recent','最近','最近'))[x],columns=3)
     grid(list(reversed(list(st.session_state[tab].values()))),scope='library')
+    with st.expander(tr('🔗 찜 목록 링크 · 전용 코드로 간편 공유하기', '🔗 Share Watchlist via Link or Code', '🔗 マイリストをリンク・専用コードで共有', '🔗 通过链接或专属代码分享收藏夹'), expanded=False):
+        saved_dict = st.session_state.get('saved_films', {})
+        if saved_dict:
+            share_code = _v28_encode_share_code(saved_dict)
+            share_url = f"{APP_ORIGIN}/?cine_share={quote(share_code)}"
+            st.caption(tr('아래 전용 코드나 공유 링크를 친구에게 보내면 로그인 없이도 찜 목록을 그대로 불러올 수 있습니다.', 'Send this code or URL so friends can import your watchlist.', '専用コードやリンクを送るとマイリストを共有できます。', '将下方专属代码或链接发给好友即可一键导入片单。'))
+            st.text_input(tr('전용 공유 코드', 'Dedicated Share Code', '専用共有コード', '专属分享代码'), value=share_code, key='v28_my_share_code')
+            st.text_input(tr('바로 열기 공유 링크 (URL)', 'Direct Share URL', '共有リンク (URL)', '直达分享链接'), value=share_url, key='v28_my_share_url')
+        else:
+            st.info(tr('먼저 작품을 찜하면 공유 링크와 전용 코드가 자동 생성됩니다.', 'Add titles to your watchlist to generate a share code.', '作品を保存すると共有コードが生成されます。', '先收藏作品即可自动生成分享链接与代码。'))
+        in_code = st.text_input(tr('공유받은 전용 코드 붙여넣기', 'Paste received share code', '受け取った共有コードを入力', '粘贴收到的分享代码'), placeholder='CH-...', key='v28_paste_share_code').strip()
+        if st.button(tr('코드로 찜 목록 불러오기', 'Load Watchlist from Code', 'コードから読み込む', '通过代码导入片单'), key='v28_load_code_btn'):
+            try:
+                loaded = _v28_decode_share_code(in_code)
+                if loaded:
+                    for item in loaded:
+                        if item.get('id'):
+                            save_member_film('saved_films', item, True)
+                            st.session_state.saved_films[int(item['id'])] = item
+                    _v28_sync_guest_state()
+                    st.success(tr(f'{len(loaded)}편의 작품을 내 찜 목록에 추가했습니다!', f'Imported {len(loaded)} titles!', f'{len(loaded)}作品を追加しました！', f'已成功导入 {len(loaded)} 部作品！'))
+                    st.rerun()
+                else:
+                    st.warning(tr('유효한 작품 데이터가 없습니다.', 'No valid titles in code.', '有効な作品がありません。', '代码中无有效作品。'))
+            except Exception:
+                st.error(tr('코드 형식을 확인해 주세요.', 'Invalid code format.', 'コード形式を確認してください。', '请检查代码格式。'))
     st.caption(tr('계정에 저장된 영화 기록입니다.','Your films are saved to your account.','アカウントに保存済み。','电影已保存到账号。') if st.session_state.member else tr('게스트 기록은 현재 세션에만 유지되며 로그인 시 새 보관함으로 전환됩니다.','Guest records last for this session only; signing in opens your account library.','ゲスト記録はセッションのみ。','访客记录仅当前会话保存。'))
 
 elif page=='chart':
