@@ -3038,46 +3038,100 @@ def _v28_render_subscription_savings_guide():
             )
 
 with st.container():
-    e1, e2, e3, e4 = st.columns([2.4, 2.2, 1.3, 1.3], vertical_alignment='center')
+    e1, e2 = st.columns([5.5, 1.5], vertical_alignment='center')
     with e1:
         if st.session_state.get('member'):
             st.caption(f"👤 **{esc(st.session_state.member['nickname'])}**님 계정 동기화 중")
         else:
             st.caption(f"⚡ **비회원 즉시 이용 중** · 식별 IP `{esc(st.session_state.get('v28_guest_ip','127.0.0.1'))}` 기준 내역 자동 유지")
     with e2:
-        lvl_map = {
-            'beginner': tr('🌱 초보자 (간편 화면)', '🌱 Beginner', '🌱 初心者', '🌱 初学者'),
-            'intermediate': tr('🎬 중급자 (표준 화면)', '🎬 Intermediate', '🎬 中級者', '🎬 进阶者'),
-            'advanced': tr('🚀 고급자 (전체 도구)', '🚀 Advanced', '🚀 上級者', '🚀 高级用户')
-        }
-        chosen_lvl = st.selectbox(
-            tr('화면 수준 선택', 'UI Experience Level', 'UIレベル選択', '界面难度选择'),
-            list(lvl_map.keys()),
-            index=list(lvl_map.keys()).index(st.session_state.get('v28_ui_level', 'intermediate')),
-            format_func=lambda k: lvl_map[k],
-            key='v28_level_select',
-            label_visibility='collapsed'
-        )
-        if chosen_lvl != st.session_state.get('v28_ui_level'):
-            st.session_state['v28_ui_level'] = chosen_lvl
-            if chosen_lvl == 'beginner':
-                st.session_state['v28_custom_modules'] = ['trending', 'continue']
-            elif chosen_lvl == 'intermediate':
-                st.session_state['v28_custom_modules'] = ['trending', 'continue', 'curation', 'plan_banner']
-            else:
-                st.session_state['v28_custom_modules'] = ['trending', 'continue', 'curation', 'plan_banner', 'savings_tip', 'ott_strip']
-            _v28_sync_guest_state()
-            st.rerun()
-    with e3:
-        if st.button(tr('➕ 화면 기능 추가', '➕ Customize UI', '➕ 機能追加', '➕ 自定义功能'), key='v28_open_custom_btn', use_container_width=True):
-            st.session_state['v28_show_customizer'] = not st.session_state.get('v28_show_customizer', False)
-    with e4:
         if st.button(tr('📺 TV 리모컨 검색', '📺 TV Remote', '📺 TV検索', '📺 电视搜索'), key='v28_tv_btn', use_container_width=True):
             st.session_state['v28_tv_keyboard_open'] = not st.session_state.get('v28_tv_keyboard_open', False)
 
 if st.session_state.get('v28_tv_keyboard_open', False):
     with st.container(border=True):
         _v28_render_tv_remote_keyboard()
+
+if st.session_state.get('v28_incoming_share'):
+    inc_list = st.session_state['v28_incoming_share']
+    with st.container(border=True):
+        st.success(tr(f'🔗 공유받은 찜 목록 ({len(inc_list)}편)이 도착했습니다!', f'🔗 Received a shared watchlist ({len(inc_list)} titles)!', f'🔗 共有マイリスト（{len(inc_list)}作品）が届きました！', f'🔗 收到分享的收藏片单（{len(inc_list)}部）！'))
+        sc1, sc2 = st.columns([2, 1])
+        if sc1.button(tr('내 찜 목록에 모두 가져오기', 'Import all into my watchlist', 'マイリストに一括追加', '全部导入我的收藏'), key='v28_import_share', type='primary', use_container_width=True):
+            for item in inc_list:
+                if item.get('id'):
+                    save_member_film('saved_films', item, True)
+                    st.session_state.saved_films[int(item['id'])] = item
+            _v28_sync_guest_state()
+            st.session_state.pop('v28_incoming_share', None)
+            st.toast(tr('공유받은 작품을 찜 목록에 저장했습니다.', 'Shared titles imported.', '共有作品を保存しました。', '已导入分享的作品。'))
+            st.rerun()
+        if sc2.button(tr('닫기', 'Dismiss', '閉じる', '关闭'), key='v28_dismiss_share', use_container_width=True):
+            st.session_state.pop('v28_incoming_share', None)
+            st.rerun()
+elif st.session_state.pop('v28_incoming_share_err', False):
+    st.warning(tr('유효하지 않은 공유 링크 코드입니다.', 'Invalid watchlist share code.', '無効な共有コードです。', '无效的分享代码。'))
+
+brand, tools = st.columns([1, 1.1])
+with brand:
+    st.button('CINE**HUB**', key='brand_home', on_click=go_to, args=('home',), help=tr('홈으로 이동', 'Go to home', 'ホームへ', '返回首页'))
+    st.markdown('<div class="brand-tagline">THE WORLD OF FILM, IN ONE PLACE.</div>', unsafe_allow_html=True)
+with tools:
+    with st.form('global_search_form', clear_on_submit=False, border=False):
+        a, b = st.columns([4, 1.2])
+        a.text_input(tr('작품 검색', 'Search titles', '作品検索', '作品搜索'), key='global_search_input', placeholder=tr('영화, 애니메이션 검색', 'Search films and anime', '映画・アニメを検索', '搜索电影和动画'), max_chars=100, label_visibility='collapsed')
+        b.form_submit_button(tr('검색', 'Search', '検索', '搜索'), on_click=submit_global_search, use_container_width=True)
+
+def _v28_apply_ui_level(level_key):
+    st.session_state['v28_ui_level'] = level_key
+    if level_key == 'beginner':
+        st.session_state['v28_custom_modules'] = ['trending', 'continue']
+    elif level_key == 'intermediate':
+        st.session_state['v28_custom_modules'] = ['trending', 'continue', 'curation', 'plan_banner']
+    else:
+        st.session_state['v28_custom_modules'] = ['trending', 'continue', 'curation', 'plan_banner', 'savings_tip', 'ott_strip']
+    _v28_sync_guest_state()
+
+cur_lvl = st.session_state.get('v28_ui_level', 'intermediate')
+
+with st.container(border=True):
+    st.markdown(
+        f"<div style='font-size:13px;font-weight:700;color:var(--text);margin-bottom:4px;'>"
+        f"{esc(tr('어떤 화면이 편하신가요?', 'Which interface do you prefer?', 'どの画面が使いやすいですか？', '您更喜欢哪种界面？'))}"
+        f"</div>",
+        unsafe_allow_html=True
+    )
+    lv_c1, lv_c2, lv_c3 = st.columns(3)
+    level_specs = [
+        (lv_c1, 'beginner', tr('초보자', 'Beginner', '初心者', '初学者'), tr('초·중학생 추천', 'Recommended for students & new users', '小・中学生おすすめ', '推荐学生及新手')),
+        (lv_c2, 'intermediate', tr('중급자', 'Intermediate', '中級者', '进阶者'), tr('자주 쓰는 기능 중심 화면', 'Focused on frequently used features', 'よく使う機能中心の画面', '以常用功能为主的界面')),
+        (lv_c3, 'advanced', tr('고급자', 'Advanced', '上級者', '高级用户'), tr('모든 탐색 기능', 'All discovery & planning tools', 'すべての探索機能', '全部探索与规划功能')),
+    ]
+    for col, l_key, l_title, l_sub in level_specs:
+        with col:
+            if st.button(
+                l_title,
+                key=f'v28_lvl_btn_{l_key}',
+                type='primary' if cur_lvl == l_key else 'secondary',
+                use_container_width=True
+            ):
+                _v28_apply_ui_level(l_key)
+                st.rerun()
+            st.markdown(
+                f"<div style='font-size:11.5px;color:var(--muted);margin-top:2px;padding-left:2px;'>{esc(l_sub)}</div>",
+                unsafe_allow_html=True
+            )
+
+    u_col1, _ = st.columns([1, 2.08])
+    with u_col1:
+        if st.button(
+            tr('사용자 선택', 'Custom layout', 'ユーザー選択', '自定义选择'),
+            key='v28_open_custom_btn',
+            type='primary' if st.session_state.get('v28_show_customizer', False) else 'secondary',
+            use_container_width=True
+        ):
+            st.session_state['v28_show_customizer'] = not st.session_state.get('v28_show_customizer', False)
+            st.rerun()
 
 if st.session_state.get('v28_show_customizer', False):
     with st.container(border=True):
@@ -3104,44 +3158,21 @@ if st.session_state.get('v28_show_customizer', False):
             _v28_sync_guest_state()
             st.rerun()
 
-if st.session_state.get('v28_incoming_share'):
-    inc_list = st.session_state['v28_incoming_share']
-    with st.container(border=True):
-        st.success(tr(f'🔗 공유받은 찜 목록 ({len(inc_list)}편)이 도착했습니다!', f'🔗 Received a shared watchlist ({len(inc_list)} titles)!', f'🔗 共有マイリスト（{len(inc_list)}作品）が届きました！', f'🔗 收到分享的收藏片单（{len(inc_list)}部）！'))
-        sc1, sc2 = st.columns([2, 1])
-        if sc1.button(tr('내 찜 목록에 모두 가져오기', 'Import all into my watchlist', 'マイリストに一括追加', '全部导入我的收藏'), key='v28_import_share', type='primary', use_container_width=True):
-            for item in inc_list:
-                if item.get('id'):
-                    save_member_film('saved_films', item, True)
-                    st.session_state.saved_films[int(item['id'])] = item
-            _v28_sync_guest_state()
-            st.session_state.pop('v28_incoming_share', None)
-            st.toast(tr('공유받은 작품을 찜 목록에 저장했습니다.', 'Shared titles imported.', '共有作品を保存しました。', '已导入分享的作品。'))
-            st.rerun()
-        if sc2.button(tr('닫기', 'Dismiss', '閉じる', '关闭'), key='v28_dismiss_share', use_container_width=True):
-            st.session_state.pop('v28_incoming_share', None)
-            st.rerun()
-elif st.session_state.pop('v28_incoming_share_err', False):
-    st.warning(tr('유효하지 않은 공유 링크 코드입니다.', 'Invalid watchlist share code.', '無効な共有コードです。', '无效的分享代码。'))
-
-brand,tools=st.columns([1,1.1])
-with brand:
-    st.button('CINE**HUB**',key='brand_home',on_click=go_to,args=('home',),help=tr('홈으로 이동','Go to home','ホームへ','返回首页'))
-    st.markdown('<div class="brand-tagline">THE WORLD OF FILM, IN ONE PLACE.</div>',unsafe_allow_html=True)
-with tools:
-    with st.form('global_search_form',clear_on_submit=False,border=False):
-        a,b=st.columns([4,1.2])
-        a.text_input(tr('작품 검색','Search titles','作品検索','作品搜索'),key='global_search_input',placeholder=tr('영화, 애니메이션 검색','Search films and anime','映画・アニメを検索','搜索电影和动画'),max_chars=100,label_visibility='collapsed')
-        b.form_submit_button(tr('검색','Search','検索','搜索'),on_click=submit_global_search,use_container_width=True)
-# Filter navigation and reset stale/unauthorized page state on every full rerun.
-visible_nav=[n for n in NAV if n[0]!='business' or is_admin()]
-if st.session_state.get('main_nav') not in ['search']+[n[0] for n in visible_nav]:
+# Filter navigation by UI experience level and reset stale/unauthorized page state on every full rerun.
+LEVEL_ALLOWED_NAV = {
+    'beginner': {'home', 'chart', 'ott', 'library'},
+    'intermediate': {'home', 'chart', 'upcoming', 'ott', 'taste', 'library'},
+    'advanced': {n[0] for n in NAV}
+}
+allowed_keys = LEVEL_ALLOWED_NAV.get(cur_lvl, {n[0] for n in NAV})
+visible_nav = [n for n in NAV if n[0] in allowed_keys and (n[0] != 'business' or is_admin())]
+if st.session_state.get('main_nav') not in ['search'] + [n[0] for n in visible_nav]:
     go_to('home')
-page=st.session_state.main_nav
-navcols=st.columns([.75 if n[0]=='home' else 1.15 for n in visible_nav])
-for col,n in zip(navcols,visible_nav):
-    col.button(n[L+1],key='nav_'+n[0],type='primary' if page==n[0] else 'secondary',on_click=go_to,args=(n[0],),use_container_width=True)
-st.markdown('<div class="nav-rule"></div>',unsafe_allow_html=True)
+page = st.session_state.main_nav
+navcols = st.columns([.75 if n[0] == 'home' else 1.15 for n in visible_nav])
+for col, n in zip(navcols, visible_nav):
+    col.button(n[L + 1], key='nav_' + n[0], type='primary' if page == n[0] else 'secondary', on_click=go_to, args=(n[0],), use_container_width=True)
+st.markdown('<div class="nav-rule"></div>', unsafe_allow_html=True)
 if not KEY: st.caption(tr('DEMO · 예시 영화 및 평점','DEMO · Sample films and ratings','デモ：サンプル作品と評価','演示：示例电影及评分'))
 
 if st.session_state.active_film:
