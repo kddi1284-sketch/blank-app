@@ -24,6 +24,9 @@ import streamlit as st
 import requests
 from concurrent.futures import ThreadPoolExecutor, Future
 from collections import OrderedDict
+import unicodedata
+from itertools import combinations
+import streamlit.components.v1 as st_components
 
 st.set_page_config(page_title='CINE HUB | Poster Edition', layout='wide', initial_sidebar_state='collapsed')
 BASE='https://api.themoviedb.org/3'
@@ -475,7 +478,6 @@ def filter_catalog(items):
     unknown=list(dict.fromkeys(m['id'] for m in candidates if pref['countries'] and not film_origins(m) and not m.get('_demo')))
     details={}
     if KEY and unknown:
-        from concurrent.futures import ThreadPoolExecutor
         engine=public_engine();key=KEY;language=LANG
         def lookup(mid):
             return mid,public_fetch(engine,key,media_path(mid),language) or {}
@@ -838,6 +840,178 @@ def privacy_notice(compact=False):
             st.write(tr('회원 계정, 찜, 감상 완료, 최근 조회 기록은 보관함 기능을 위해 별도로 DB에 저장됩니다. 자동 취향 추천은 저장된 보관함을 분석하지 않습니다. 감상 플랜은 요청 시 찜 목록으로 구독 조합과 일정을 계산합니다. 서비스 전체의 개인정보 무저장을 의미하지 않습니다.','Member accounts, watchlists, watched films and recent views are stored separately for library features. Saved library records are not analyzed for recommendations. This is not a promise of zero data storage across the service.','会員情報・保存作品・鑑賞済み・最近閲覧は別途DBに保存し、推薦には利用しません。','账号、收藏、已观看及最近浏览另存于数据库，不用于推荐。这并非整个服务零数据存储的承诺。'))
 
 
+VR_SUPPORTED_IDS = {
+    157336, 27205, 603, 299534, 438631, 693134, 324857, 569094,
+    120, 122, 372058, 129, 4935, 635302, 810693
+}
+
+IDOL_CURATIONS = {
+    'iu': {
+        'name': ('아이유 (IU)', 'IU', 'IU', 'IU'),
+        'tag': ('감성 드라마 · 여운이 남는 영화', 'Emotional drama & lingering films', '感性ドラマ・余韻の残る映画', '感性剧情与余韵电影'),
+        'ids': [122906, 372058, 11216, 496243, 313369]
+    },
+    'bong': {
+        'name': ('봉준호 감독 추천작', 'Director Bong Joon-ho Picks', 'ポン・ジュノ監督おすすめ', '奉俊昊导演推荐'),
+        'tag': ('장르적 쾌감과 사회의 이면', 'Genre thrills & social allegory', 'ジャンル快感と社会の裏面', '类型快感与社会侧面'),
+        'ids': [670, 238, 278, 244786, 155]
+    },
+    'chimchak': {
+        'name': ('침착맨 · 서사/애니 몰입 픽', 'ChimChakMan Story & Anime Picks', 'チムチャクマン・物語＆アニメ選', '沉浸人·叙事与动画精选'),
+        'tag': ('세계관 몰입과 정주행 최적화', 'Deep world-building & binge-worthy', '世界観没入と一気見最適', '世界观沉浸与连看精选'),
+        'ids': [129, 4935, 120, 122, 635302]
+    },
+    'timothee': {
+        'name': ('티모시 샬라메 (Timothée Chalamet)', 'Timothée Chalamet', 'ティモシー・シャラメ', '提莫西·查拉梅'),
+        'tag': ('대서사 SF와 예술적 성장 서사', 'Epic Sci-Fi & artistic coming-of-age', '壮大なSFと芸術的成長物語', '史诗科幻与艺术成长叙事'),
+        'ids': [438631, 693134, 157336, 313369, 27205]
+    }
+}
+
+AGE_GROUP_CURATIONS = {
+    '10s': {
+        'label': ('10대 인기 · 성장 & 판타지', 'Teens · Coming-of-age & Fantasy', '10代人気・成長＆ファンタジー', '10代热门·成长与奇幻'),
+        'desc': ('학원, 모험, 강렬한 액션과 애니메이션 중심 큐레이션', 'Academy, adventure, high-energy action & anime', '学園・冒険・アクション＆アニメ中心', '校园、冒险、高能动作与动画精选'),
+        'ids': [324857, 569094, 635302, 810693, 372058]
+    },
+    '20s': {
+        'label': ('20대 인기 · 트렌드 & 몰입 스릴러', '20s · Trending & Immersive Thrillers', '20代人気・トレンド＆没入スリラー', '20代热门·潮流与沉浸惊悚'),
+        'desc': ('강렬한 반전, 음악·청춘, 화제의 SF 대작', 'Sharp twists, music/youth & acclaimed Sci-Fi', '強烈な反転・音楽＆青春・話題のSF大作', '强烈反转、音乐青春与口碑科幻大片'),
+        'ids': [496243, 244786, 313369, 27205, 693134]
+    },
+    '30s': {
+        'label': ('30대 인기 · 인생 명작 & 여운', '30s · Life Classics & Resonance', '30代人気・人生の名作＆余韻', '30代热门·人生经典与余韵'),
+        'desc': ('시간의 가치, 가족애, 깊이 있는 드라마와 명작', 'Value of time, family bonds & profound drama', '時間の価値・家族愛・深みのあるドラマ', '时间价值、亲情与深度剧情经典'),
+        'ids': [157336, 122906, 508442, 155, 278]
+    },
+    '4050_retro': {
+        'label': ('4050+ · 추억의 명작 리마스터', '40s–50s+ · Nostalgic Throwback Classics', '40〜50代＋・思い出の名作クラシック', '40-50岁+·怀旧经典重温'),
+        'desc': ('극장가의 황금기를 빛낸 시대를 초월한 추억의 걸작선', 'Timeless masterpieces from cinema golden eras', '映画館の黄金期を彩った不朽の名作選', '照亮影院黄金时代的永恒怀旧杰作'),
+        'ids': [11216, 238, 424, 101, 603]
+    }
+}
+
+OTT_SAVINGS_PLANS = [
+    {
+        'service': 'Netflix (넷플릭스)',
+        'plans': '광고형 스탠다드 ₩5,500 / 스탠다드 ₩13,500 / 프리미엄 ₩17,000',
+        'bundle': 'KT·LGU+ 구독팩 월 1,000~2,000원 할인 / 네이버플러스 멤버십(월 4,900원) 선택 시 광고형 스탠다드 무료 연동',
+        'tip': '1~2인 가구는 스탠다드 대신 광고형 스탠다드 또는 네이버플러스 연동이 월 최대 8,600원 절약됩니다.'
+    },
+    {
+        'service': 'TVING (티빙)',
+        'plans': '광고형 스탠다드 ₩5,500 / 베이직 ₩9,500 / 스탠다드 ₩13,500 / 프리미엄 ₩17,000',
+        'bundle': 'KT OTT 구독 할인 / 신한·삼성카드 구독 캐시백 / 연간권 결제 시 최대 20~25% 할인',
+        'tip': '프로야구·예능 위주 시청 시 연간권 프로모션 또는 통신사 VIP 초이스 혜택을 먼저 확인하세요.'
+    },
+    {
+        'service': 'Disney+ (디즈니+)',
+        'plans': '스탠다드 ₩9,900 / 프리미엄 ₩13,900 (연간권 ₩99,000 / ₩139,000)',
+        'bundle': 'KT·LGU+ 요금제 결합 / 현대·국민카드 청구할인 이벤트 수시 진행',
+        'tip': '마블·디즈니·픽사 정주행 달에만 1개월 단기 구독 후 해지(로테이션)하면 연 10만 원 이상 절감됩니다.'
+    },
+    {
+        'service': 'Wavve (웨이브) & Watcha (왓챠)',
+        'plans': '웨이브 베이직 ₩7,900·스탠다드 ₩10,900·프리미엄 ₩13,900 / 왓챠 베이직 ₩7,900·프리미엄 ₩12,900',
+        'bundle': 'SKT 우주패스(월 9,900원대) 결합 시 웨이브+추가 혜택 동시 이용 / 대학생 인증 시 왓챠 50% 할인',
+        'tip': 'SKT 이용자는 우주패스 life/all 결합을, 대학생은 왓챠 아카데미 할인을 적용하면 반값에 이용 가능합니다.'
+    },
+    {
+        'service': 'LAFTEL (라프텔)',
+        'plans': '베이직(1인) ₩9,900 / 프리미엄(4인 동시) ₩14,900',
+        'bundle': '신작 애니메이션 동시방영 최다 보유 · 프리미엄 4인 파티 시 1인당 월 ₩3,725',
+        'tip': '분기별 신작 애니 위주라면 1개월 단위 구독 후 완결 시점에 몰아보기를 권장합니다.'
+    }
+]
+
+def _v28_client_ip_id():
+    raw_ip = ''
+    try:
+        hdrs = dict(st.context.headers) if hasattr(st, 'context') and hasattr(st.context, 'headers') else {}
+        fwd = hdrs.get('X-Forwarded-For') or hdrs.get('x-forwarded-for') or hdrs.get('X-Real-Ip') or hdrs.get('x-real-ip') or ''
+        ua = hdrs.get('User-Agent') or hdrs.get('user-agent') or 'local-browser'
+        raw_ip = (fwd.split(',')[0].strip() if fwd else '127.0.0.1') + '|' + ua[:80]
+    except Exception:
+        raw_ip = '127.0.0.1|default'
+    digest = hashlib.sha256(('cinehub_guest_v28:' + raw_ip).encode('utf-8')).hexdigest()[:20]
+    return f'guest_ip_{digest}', raw_ip.split('|')[0]
+
+def _v28_ensure_guest_db():
+    with account_db() as con:
+        con.execute('CREATE TABLE IF NOT EXISTS guest_sessions (guest_id TEXT PRIMARY KEY, ip_label TEXT NOT NULL, ui_level TEXT DEFAULT "intermediate", custom_widgets TEXT DEFAULT "[]", saved_json TEXT DEFAULT "{}", seen_json TEXT DEFAULT "{}", recent_json TEXT DEFAULT "{}", continue_json TEXT DEFAULT "{}", updated REAL NOT NULL)')
+
+def _v28_load_guest_state():
+    _v28_ensure_guest_db()
+    gid, ip_label = _v28_client_ip_id()
+    st.session_state['v28_guest_id'] = gid
+    st.session_state['v28_guest_ip'] = ip_label
+    if st.session_state.get('v28_guest_loaded_for') == gid:
+        return
+    with account_db() as con:
+        row = con.execute(
+            'SELECT ui_level, custom_widgets, saved_json, seen_json, recent_json, continue_json FROM guest_sessions WHERE guest_id=?',
+            (gid,)
+        ).fetchone()
+        if row:
+            ui_level, cw, sv, sn, rc, ct = row
+            st.session_state['v28_ui_level'] = ui_level or 'intermediate'
+            try:
+                parsed_cw = json.loads(cw or '[]')
+                st.session_state['v28_custom_modules'] = parsed_cw if parsed_cw else ['trending', 'continue', 'curation', 'plan_banner']
+            except Exception:
+                st.session_state['v28_custom_modules'] = ['trending', 'continue', 'curation', 'plan_banner']
+            if not st.session_state.get('member'):
+                try:
+                    if not st.session_state.get('saved_films'):
+                        st.session_state['saved_films'] = {int(k): v for k, v in json.loads(sv or '{}').items()}
+                    if not st.session_state.get('seen_films'):
+                        st.session_state['seen_films'] = {int(k): v for k, v in json.loads(sn or '{}').items()}
+                    if not st.session_state.get('recent_films'):
+                        st.session_state['recent_films'] = {int(k): v for k, v in json.loads(rc or '{}').items()}
+                except Exception:
+                    pass
+            try:
+                if not st.session_state.get('v28_continue_watching'):
+                    st.session_state['v28_continue_watching'] = {int(k): v for k, v in json.loads(ct or '{}').items()}
+            except Exception:
+                st.session_state['v28_continue_watching'] = {}
+        else:
+            con.execute(
+                'INSERT OR IGNORE INTO guest_sessions (guest_id, ip_label, ui_level, custom_widgets, saved_json, seen_json, recent_json, continue_json, updated) VALUES (?,?,?,?,?,?,?,?,?)',
+                (gid, ip_label, 'intermediate', json.dumps(['trending', 'continue', 'curation', 'plan_banner']), '{}', '{}', '{}', '{}', time.time())
+            )
+    st.session_state['v28_guest_loaded_for'] = gid
+
+def _v28_sync_guest_state():
+    try:
+        _v28_ensure_guest_db()
+        gid, ip_label = _v28_client_ip_id()
+        ui_level = st.session_state.get('v28_ui_level', 'intermediate')
+        cw = json.dumps(st.session_state.get('v28_custom_modules', ['trending', 'continue', 'curation', 'plan_banner']), ensure_ascii=False)
+        sv = json.dumps({str(k): v for k, v in st.session_state.get('saved_films', {}).items()}, ensure_ascii=False)
+        sn = json.dumps({str(k): v for k, v in st.session_state.get('seen_films', {}).items()}, ensure_ascii=False)
+        rc = json.dumps({str(k): v for k, v in st.session_state.get('recent_films', {}).items()}, ensure_ascii=False)
+        ct = json.dumps({str(k): v for k, v in st.session_state.get('v28_continue_watching', {}).items()}, ensure_ascii=False)
+        with account_db() as con:
+            con.execute(
+                'INSERT INTO guest_sessions (guest_id, ip_label, ui_level, custom_widgets, saved_json, seen_json, recent_json, continue_json, updated) '
+                'VALUES (?,?,?,?,?,?,?,?,?) '
+                'ON CONFLICT(guest_id) DO UPDATE SET '
+                'ip_label=excluded.ip_label, ui_level=excluded.ui_level, custom_widgets=excluded.custom_widgets, '
+                'saved_json=excluded.saved_json, seen_json=excluded.seen_json, recent_json=excluded.recent_json, '
+                'continue_json=excluded.continue_json, updated=excluded.updated',
+                (gid, ip_label, ui_level, cw, sv, sn, rc, ct, time.time())
+            )
+    except Exception:
+        pass
+
+st.session_state.setdefault('v28_ui_level', 'intermediate')
+st.session_state.setdefault('v28_custom_modules', ['trending', 'continue', 'curation', 'plan_banner'])
+st.session_state.setdefault('v28_continue_watching', {})
+st.session_state.setdefault('v28_tv_keyboard_open', False)
+st.session_state.setdefault('v28_tv_buffer', '')
+_v28_load_guest_state()
+
 # Compact sidebar: keep persistent settings separate from conditionally rendered widgets.
 for k,v in {'sidebar_panel':'','ui_language':'한국어','ui_theme':'Dark','taste_opt_in':False,'taste_signals':{}}.items():
     if k not in st.session_state: st.session_state[k]=v
@@ -1063,38 +1237,54 @@ def section(title,subtitle='',tag=''):
 def heading(title,sub):
     st.markdown(f'<div class="page-title">{esc(title)}</div><div class="page-sub">{esc(sub)}</div>',unsafe_allow_html=True)
 def open_film(m):
-    previous=st.session_state.get('active_film')
-    if previous and previous.get('id')!=m.get('id'):
-        st.session_state.detail_stack=(st.session_state.get('detail_stack',[])+[previous])[-30:]
-    st.session_state.active_film=m
+    previous = st.session_state.get('active_film')
+    if previous and previous.get('id') != m.get('id'):
+        st.session_state.detail_stack = (st.session_state.get('detail_stack', []) + [previous])[-30:]
+    st.session_state.active_film = m
     record_taste_signal(m)
-    if save_member_film('recent_films',m):
-        st.session_state.recent_films.pop(m['id'],None)
-        st.session_state.recent_films[m['id']]=m
-
-def toggle_list(name,m):
-    collection=st.session_state[name]
-    present=m['id'] not in collection
-    if not save_member_film(name,m,present): return
+    if save_member_film('recent_films', m):
+        st.session_state.recent_films.pop(m['id'], None)
+        st.session_state.recent_films[m['id']] = m
+    mid = int(m['id'])
+    cw = dict(st.session_state.get('v28_continue_watching', {}))
+    existing_prog = cw.get(mid, {}).get('_watch_progress', 18)
+    cw[mid] = {**m, '_watch_progress': min(95, max(15, existing_prog)), '_last_watched_ts': time.time()}
+    st.session_state['v28_continue_watching'] = cw
+    _v28_sync_guest_state()
+def toggle_list(name, m):
+    collection = st.session_state[name]
+    present = m['id'] not in collection
+    if not save_member_film(name, m, present):
+        return
     if present:
-        collection[m['id']]=m
-        if name=='saved_films':
-            st.toast(tr(f"'{label(m)}' 작품을 찜 목록에 추가했습니다.",f"Added '{label(m)}' to watchlist.",f"「{label(m)}」をマイリストに追加しました。",f"已将《{label(m)}》加入收藏。"))
+        collection[m['id']] = m
+        if name == 'saved_films':
+            st.toast(tr(f"'{label(m)}' 작품을 찜 목록에 추가했습니다.", f"Added '{label(m)}' to watchlist.", f"「{label(m)}」をマイリストに追加しました。", f"已将《{label(m)}》加入收藏。"))
     else:
-        collection.pop(m['id'],None)
-        if name=='saved_films':
-            st.toast(tr(f"'{label(m)}' 작품을 찜 목록에서 해제했습니다.",f"Removed '{label(m)}' from watchlist.",f"「{label(m)}」をマイリストから解除しました。",f"已将《{label(m)}》移出收藏。"))
-
-def card(m,i=None):
-    src=image_url(m.get('poster_path'),'w342'); name=esc(label(m))
-    fb_src=image_url(m.get('backdrop_path'),'w780')
-    num=f'<div class="rank">{i}</div>' if i is not None else ''
+        collection.pop(m['id'], None)
+        if name == 'saved_films':
+            st.toast(tr(f"'{label(m)}' 작품을 찜 목록에서 해제했습니다.", f"Removed '{label(m)}' from watchlist.", f"「{label(m)}」をマイリストから解除しました。", f"已将《{label(m)}》移出收藏。"))
+    if name == 'seen_films' and int(m['id']) in st.session_state.get('seen_films', {}):
+        cw = dict(st.session_state.get('v28_continue_watching', {}))
+        cw.pop(int(m['id']), None)
+        st.session_state['v28_continue_watching'] = cw
+    _v28_sync_guest_state()
+def card(m, i=None):
+    src = image_url(m.get('poster_path'), 'w342')
+    name = esc(label(m))
+    fb_src = image_url(m.get('backdrop_path'), 'w780')
+    num = f'<div class="rank">{i}</div>' if i is not None else ''
     if src and fb_src:
-        onerror_attr=f"if(!this.dataset.fb){{this.dataset.fb='1';this.src='{esc(fb_src)}';}}else{{this.style.display='none';}}"
+        onerror_attr = f"if(!this.dataset.fb){{this.dataset.fb='1';this.src='{esc(fb_src)}';}}else{{this.style.display='none';}}"
     else:
-        onerror_attr="this.style.display='none'"
-    img=f'<img src="{esc(src)}" alt="" loading="lazy" decoding="async" onerror="{onerror_attr}">' if src else ''
-    return f'<div class="film"><div class="poster"><div class="poster-fallback">{name}</div>{img}{num}<div class="poster-score">★ {score(m)}</div></div><div class="film-title" title="{name}">{name}</div>{original_html(m)}<div class="film-meta">{esc(year(m))} · {esc(media_label(m))}</div></div>'
+        onerror_attr = "this.style.display='none'"
+    img = f'<img src="{esc(src)}" alt="" loading="lazy" decoding="async" onerror="{onerror_attr}">' if src else ''
+    mid = abs(int(m.get('id', 0)))
+    is_vr = (int(m.get('id', 0)) in VR_SUPPORTED_IDS) or (mid in VR_SUPPORTED_IDS) or (878 in (m.get('genre_ids') or []) and float(m.get('vote_average') or 0) >= 8.2)
+    badges = ['<span class="v28-vr-badge" title="VR / 360° 입체 감상 지원">🥽 VR</span>'] if is_vr else []
+    badges.append('<span class="v28-trailer-hint" title="상세에서 재생 버튼 클릭 또는 1.5초 호버 시 예고편 미리보기">▶ 예고편</span>')
+    badge_html = '<div class="v28-card-badges">' + ''.join(badges) + '</div>'
+    return f'<div class="film"><div class="poster">{badge_html}<div class="poster-fallback">{name}</div>{img}{num}<div class="poster-score">★ {score(m)}</div></div><div class="film-title" title="{name}">{name}</div>{original_html(m)}<div class="film-meta">{esc(year(m))} · {esc(media_label(m))}</div></div>'
 
 # Native buttons over visual cards: no URL change or new browser session.
 def clickable_art(markup,m,key,host=None,fragment=False, wishlist=False, open_details=True):
@@ -1250,7 +1440,6 @@ def discover_personal(country_code=None,gid=0,pages=1,order='vote_average.desc',
                 if matches_preferences(m,pref) and (not wanted or set(wanted)&film_genre_ids(m)):rows.append(m)
             if page>=res.get('total_pages',0):break
         return rows,err
-    from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(max_workers=8) as pool:
         for rows,err in pool.map(fetch,jobs):
             errors+=err
@@ -1684,7 +1873,6 @@ def release_fetch_pages(key,language,endpoint,params,pages,group,gid,cc=None,eng
     return items,errors,more
 
 def release_merge(jobs,key,language,pages):
-    from concurrent.futures import ThreadPoolExecutor
     engine=public_engine()
     def run(job):
         endpoint,params,group,gid,cc=job
@@ -1740,7 +1928,6 @@ def release_plan_candidates(key,language,kind,pages,query='',countries=RELEASE_D
 @st.cache_data(ttl=900,max_entries=32,show_spinner=False)
 def release_plan_details(key,language,candidates):
     # Network work runs concurrently; only public movie metadata is cached.
-    from concurrent.futures import ThreadPoolExecutor
     engine=public_engine()
     def get_one(m):
         try:
@@ -1903,7 +2090,6 @@ def plan_today():
 
 
 def plan_parallel(items,fn):
-    from concurrent.futures import ThreadPoolExecutor
     if not items:return []
     with ThreadPoolExecutor(max_workers=min(8,len(items))) as pool:
         return list(pool.map(fn,items))
@@ -1935,7 +2121,6 @@ def plan_fetch_providers(m,engine=None):
 def optimize_subscriptions(target_ids,coverage,prices,existing,budget):
     """Exact search over up to 12 eligible additional services. Maximize covered
     distinct titles, then minimize additional price, then number of additions."""
-    from itertools import combinations
     targets=set(target_ids); existing=set(existing)
     base=set().union(*(set(coverage.get(p,())) for p in existing)) & targets
     candidates=sorted(p for p in prices if p not in existing and prices[p]>0 and (set(coverage.get(p,()))&targets)-base)
@@ -2199,7 +2384,6 @@ GUIDE_CSS = """<style>
 </style>"""
 
 def guide_norm(value):
-    import unicodedata
     return ''.join(c for c in unicodedata.normalize('NFKC',str(value or '')).casefold() if c.isalnum())
 
 def guide_resolve(key,row,engine=None):
@@ -2567,179 +2751,7 @@ st.markdown("""<style>
 # ==============================================================================
 # CINE HUB V28 — User Feedback Feature Pack (Non-Destructive Additive Layer)
 # ==============================================================================
-import streamlit.components.v1 as st_components
 
-VR_SUPPORTED_IDS = {
-    157336, 27205, 603, 299534, 438631, 693134, 324857, 569094,
-    120, 122, 372058, 129, 4935, 635302, 810693
-}
-
-IDOL_CURATIONS = {
-    'iu': {
-        'name': ('아이유 (IU)', 'IU', 'IU', 'IU'),
-        'tag': ('감성 드라마 · 여운이 남는 영화', 'Emotional drama & lingering films', '感性ドラマ・余韻の残る映画', '感性剧情与余韵电影'),
-        'ids': [122906, 372058, 11216, 496243, 313369]
-    },
-    'bong': {
-        'name': ('봉준호 감독 추천작', 'Director Bong Joon-ho Picks', 'ポン・ジュノ監督おすすめ', '奉俊昊导演推荐'),
-        'tag': ('장르적 쾌감과 사회의 이면', 'Genre thrills & social allegory', 'ジャンル快感と社会の裏面', '类型快感与社会侧面'),
-        'ids': [670, 238, 278, 244786, 155]
-    },
-    'chimchak': {
-        'name': ('침착맨 · 서사/애니 몰입 픽', 'ChimChakMan Story & Anime Picks', 'チムチャクマン・物語＆アニメ選', '沉浸人·叙事与动画精选'),
-        'tag': ('세계관 몰입과 정주행 최적화', 'Deep world-building & binge-worthy', '世界観没入と一気見最適', '世界观沉浸与连看精选'),
-        'ids': [129, 4935, 120, 122, 635302]
-    },
-    'timothee': {
-        'name': ('티모시 샬라메 (Timothée Chalamet)', 'Timothée Chalamet', 'ティモシー・シャラメ', '提莫西·查拉梅'),
-        'tag': ('대서사 SF와 예술적 성장 서사', 'Epic Sci-Fi & artistic coming-of-age', '壮大なSFと芸術的成長物語', '史诗科幻与艺术成长叙事'),
-        'ids': [438631, 693134, 157336, 313369, 27205]
-    }
-}
-
-AGE_GROUP_CURATIONS = {
-    '10s': {
-        'label': ('10대 인기 · 성장 & 판타지', 'Teens · Coming-of-age & Fantasy', '10代人気・成長＆ファンタジー', '10代热门·成长与奇幻'),
-        'desc': ('학원, 모험, 강렬한 액션과 애니메이션 중심 큐레이션', 'Academy, adventure, high-energy action & anime', '学園・冒険・アクション＆アニメ中心', '校园、冒险、高能动作与动画精选'),
-        'ids': [324857, 569094, 635302, 810693, 372058]
-    },
-    '20s': {
-        'label': ('20대 인기 · 트렌드 & 몰입 스릴러', '20s · Trending & Immersive Thrillers', '20代人気・トレンド＆没入スリラー', '20代热门·潮流与沉浸惊悚'),
-        'desc': ('강렬한 반전, 음악·청춘, 화제의 SF 대작', 'Sharp twists, music/youth & acclaimed Sci-Fi', '強烈な反転・音楽＆青春・話題のSF大作', '强烈反转、音乐青春与口碑科幻大片'),
-        'ids': [496243, 244786, 313369, 27205, 693134]
-    },
-    '30s': {
-        'label': ('30대 인기 · 인생 명작 & 여운', '30s · Life Classics & Resonance', '30代人気・人生の名作＆余韻', '30代热门·人生经典与余韵'),
-        'desc': ('시간의 가치, 가족애, 깊이 있는 드라마와 명작', 'Value of time, family bonds & profound drama', '時間の価値・家族愛・深みのあるドラマ', '时间价值、亲情与深度剧情经典'),
-        'ids': [157336, 122906, 508442, 155, 278]
-    },
-    '4050_retro': {
-        'label': ('4050+ · 추억의 명작 리마스터', '40s–50s+ · Nostalgic Throwback Classics', '40〜50代＋・思い出の名作クラシック', '40-50岁+·怀旧经典重温'),
-        'desc': ('극장가의 황금기를 빛낸 시대를 초월한 추억의 걸작선', 'Timeless masterpieces from cinema golden eras', '映画館の黄金期を彩った不朽の名作選', '照亮影院黄金时代的永恒怀旧杰作'),
-        'ids': [11216, 238, 424, 101, 603]
-    }
-}
-
-OTT_SAVINGS_PLANS = [
-    {
-        'service': 'Netflix (넷플릭스)',
-        'plans': '광고형 스탠다드 ₩5,500 / 스탠다드 ₩13,500 / 프리미엄 ₩17,000',
-        'bundle': 'KT·LGU+ 구독팩 월 1,000~2,000원 할인 / 네이버플러스 멤버십(월 4,900원) 선택 시 광고형 스탠다드 무료 연동',
-        'tip': '1~2인 가구는 스탠다드 대신 광고형 스탠다드 또는 네이버플러스 연동이 월 최대 8,600원 절약됩니다.'
-    },
-    {
-        'service': 'TVING (티빙)',
-        'plans': '광고형 스탠다드 ₩5,500 / 베이직 ₩9,500 / 스탠다드 ₩13,500 / 프리미엄 ₩17,000',
-        'bundle': 'KT OTT 구독 할인 / 신한·삼성카드 구독 캐시백 / 연간권 결제 시 최대 20~25% 할인',
-        'tip': '프로야구·예능 위주 시청 시 연간권 프로모션 또는 통신사 VIP 초이스 혜택을 먼저 확인하세요.'
-    },
-    {
-        'service': 'Disney+ (디즈니+)',
-        'plans': '스탠다드 ₩9,900 / 프리미엄 ₩13,900 (연간권 ₩99,000 / ₩139,000)',
-        'bundle': 'KT·LGU+ 요금제 결합 / 현대·국민카드 청구할인 이벤트 수시 진행',
-        'tip': '마블·디즈니·픽사 정주행 달에만 1개월 단기 구독 후 해지(로테이션)하면 연 10만 원 이상 절감됩니다.'
-    },
-    {
-        'service': 'Wavve (웨이브) & Watcha (왓챠)',
-        'plans': '웨이브 베이직 ₩7,900·스탠다드 ₩10,900·프리미엄 ₩13,900 / 왓챠 베이직 ₩7,900·프리미엄 ₩12,900',
-        'bundle': 'SKT 우주패스(월 9,900원대) 결합 시 웨이브+추가 혜택 동시 이용 / 대학생 인증 시 왓챠 50% 할인',
-        'tip': 'SKT 이용자는 우주패스 life/all 결합을, 대학생은 왓챠 아카데미 할인을 적용하면 반값에 이용 가능합니다.'
-    },
-    {
-        'service': 'LAFTEL (라프텔)',
-        'plans': '베이직(1인) ₩9,900 / 프리미엄(4인 동시) ₩14,900',
-        'bundle': '신작 애니메이션 동시방영 최다 보유 · 프리미엄 4인 파티 시 1인당 월 ₩3,725',
-        'tip': '분기별 신작 애니 위주라면 1개월 단위 구독 후 완결 시점에 몰아보기를 권장합니다.'
-    }
-]
-
-def _v28_client_ip_id():
-    raw_ip = ''
-    try:
-        hdrs = dict(st.context.headers) if hasattr(st, 'context') and hasattr(st.context, 'headers') else {}
-        fwd = hdrs.get('X-Forwarded-For') or hdrs.get('x-forwarded-for') or hdrs.get('X-Real-Ip') or hdrs.get('x-real-ip') or ''
-        ua = hdrs.get('User-Agent') or hdrs.get('user-agent') or 'local-browser'
-        raw_ip = (fwd.split(',')[0].strip() if fwd else '127.0.0.1') + '|' + ua[:80]
-    except Exception:
-        raw_ip = '127.0.0.1|default'
-    digest = hashlib.sha256(('cinehub_guest_v28:' + raw_ip).encode('utf-8')).hexdigest()[:20]
-    return f'guest_ip_{digest}', raw_ip.split('|')[0]
-
-def _v28_ensure_guest_db():
-    with account_db() as con:
-        con.execute('CREATE TABLE IF NOT EXISTS guest_sessions (guest_id TEXT PRIMARY KEY, ip_label TEXT NOT NULL, ui_level TEXT DEFAULT "intermediate", custom_widgets TEXT DEFAULT "[]", saved_json TEXT DEFAULT "{}", seen_json TEXT DEFAULT "{}", recent_json TEXT DEFAULT "{}", continue_json TEXT DEFAULT "{}", updated REAL NOT NULL)')
-
-def _v28_load_guest_state():
-    _v28_ensure_guest_db()
-    gid, ip_label = _v28_client_ip_id()
-    st.session_state['v28_guest_id'] = gid
-    st.session_state['v28_guest_ip'] = ip_label
-    if st.session_state.get('v28_guest_loaded_for') == gid:
-        return
-    with account_db() as con:
-        row = con.execute(
-            'SELECT ui_level, custom_widgets, saved_json, seen_json, recent_json, continue_json FROM guest_sessions WHERE guest_id=?',
-            (gid,)
-        ).fetchone()
-        if row:
-            ui_level, cw, sv, sn, rc, ct = row
-            st.session_state['v28_ui_level'] = ui_level or 'intermediate'
-            try:
-                parsed_cw = json.loads(cw or '[]')
-                st.session_state['v28_custom_modules'] = parsed_cw if parsed_cw else ['trending', 'continue', 'curation', 'plan_banner']
-            except Exception:
-                st.session_state['v28_custom_modules'] = ['trending', 'continue', 'curation', 'plan_banner']
-            if not st.session_state.get('member'):
-                try:
-                    if not st.session_state.get('saved_films'):
-                        st.session_state['saved_films'] = {int(k): v for k, v in json.loads(sv or '{}').items()}
-                    if not st.session_state.get('seen_films'):
-                        st.session_state['seen_films'] = {int(k): v for k, v in json.loads(sn or '{}').items()}
-                    if not st.session_state.get('recent_films'):
-                        st.session_state['recent_films'] = {int(k): v for k, v in json.loads(rc or '{}').items()}
-                except Exception:
-                    pass
-            try:
-                if not st.session_state.get('v28_continue_watching'):
-                    st.session_state['v28_continue_watching'] = {int(k): v for k, v in json.loads(ct or '{}').items()}
-            except Exception:
-                st.session_state['v28_continue_watching'] = {}
-        else:
-            con.execute(
-                'INSERT OR IGNORE INTO guest_sessions (guest_id, ip_label, ui_level, custom_widgets, saved_json, seen_json, recent_json, continue_json, updated) VALUES (?,?,?,?,?,?,?,?,?)',
-                (gid, ip_label, 'intermediate', json.dumps(['trending', 'continue', 'curation', 'plan_banner']), '{}', '{}', '{}', '{}', time.time())
-            )
-    st.session_state['v28_guest_loaded_for'] = gid
-
-def _v28_sync_guest_state():
-    try:
-        _v28_ensure_guest_db()
-        gid, ip_label = _v28_client_ip_id()
-        ui_level = st.session_state.get('v28_ui_level', 'intermediate')
-        cw = json.dumps(st.session_state.get('v28_custom_modules', ['trending', 'continue', 'curation', 'plan_banner']), ensure_ascii=False)
-        sv = json.dumps({str(k): v for k, v in st.session_state.get('saved_films', {}).items()}, ensure_ascii=False)
-        sn = json.dumps({str(k): v for k, v in st.session_state.get('seen_films', {}).items()}, ensure_ascii=False)
-        rc = json.dumps({str(k): v for k, v in st.session_state.get('recent_films', {}).items()}, ensure_ascii=False)
-        ct = json.dumps({str(k): v for k, v in st.session_state.get('v28_continue_watching', {}).items()}, ensure_ascii=False)
-        with account_db() as con:
-            con.execute(
-                'INSERT INTO guest_sessions (guest_id, ip_label, ui_level, custom_widgets, saved_json, seen_json, recent_json, continue_json, updated) '
-                'VALUES (?,?,?,?,?,?,?,?,?) '
-                'ON CONFLICT(guest_id) DO UPDATE SET '
-                'ip_label=excluded.ip_label, ui_level=excluded.ui_level, custom_widgets=excluded.custom_widgets, '
-                'saved_json=excluded.saved_json, seen_json=excluded.seen_json, recent_json=excluded.recent_json, '
-                'continue_json=excluded.continue_json, updated=excluded.updated',
-                (gid, ip_label, ui_level, cw, sv, sn, rc, ct, time.time())
-            )
-    except Exception:
-        pass
-
-st.session_state.setdefault('v28_ui_level', 'intermediate')
-st.session_state.setdefault('v28_custom_modules', ['trending', 'continue', 'curation', 'plan_banner'])
-st.session_state.setdefault('v28_continue_watching', {})
-st.session_state.setdefault('v28_tv_keyboard_open', False)
-st.session_state.setdefault('v28_tv_buffer', '')
-_v28_load_guest_state()
 
 def _v28_encode_share_code(films_dict):
     items = []
@@ -2779,36 +2791,6 @@ if 'cine_share' in st.query_params:
         st.session_state['v28_incoming_share_err'] = True
     del st.query_params['cine_share']
 
-_orig_open_film = open_film
-def open_film(m):
-    _orig_open_film(m)
-    mid = int(m['id'])
-    cw = dict(st.session_state.get('v28_continue_watching', {}))
-    existing_prog = cw.get(mid, {}).get('_watch_progress', 18)
-    cw[mid] = {**m, '_watch_progress': min(95, max(15, existing_prog)), '_last_watched_ts': time.time()}
-    st.session_state['v28_continue_watching'] = cw
-    _v28_sync_guest_state()
-
-_orig_toggle_list = toggle_list
-def toggle_list(name, m):
-    _orig_toggle_list(name, m)
-    if name == 'seen_films' and int(m['id']) in st.session_state.get('seen_films', {}):
-        cw = dict(st.session_state.get('v28_continue_watching', {}))
-        cw.pop(int(m['id']), None)
-        st.session_state['v28_continue_watching'] = cw
-    _v28_sync_guest_state()
-
-_orig_card = card
-def card(m, i=None):
-    base_html = _orig_card(m, i)
-    mid = abs(int(m.get('id', 0)))
-    is_vr = (int(m.get('id', 0)) in VR_SUPPORTED_IDS) or (mid in VR_SUPPORTED_IDS) or (878 in (m.get('genre_ids') or []) and float(m.get('vote_average') or 0) >= 8.2)
-    badges = []
-    if is_vr:
-        badges.append('<span class="v28-vr-badge" title="VR / 360° 입체 감상 지원">🥽 VR</span>')
-    badges.append('<span class="v28-trailer-hint" title="상세에서 재생 버튼 클릭 또는 1.5초 호버 시 예고편 미리보기">▶ 예고편</span>')
-    badge_html = '<div class="v28-card-badges">' + ''.join(badges) + '</div>'
-    return base_html.replace('<div class="poster">', '<div class="poster">' + badge_html, 1)
 
 st.markdown("""<style>
 .v28-card-badges{position:absolute;top:9px;left:9px;display:flex;gap:5px;z-index:12;pointer-events:none}
@@ -3200,7 +3182,6 @@ elif page=='home':
     with c:
         st.button(tr('↻ 새로고침','↻ Refresh','↻ 更新','↻ 刷新'),key='trend_refresh',on_click=refresh_trending,use_container_width=True)
     if feed and feed['items']:
-        from datetime import datetime, timezone, timedelta
         fetched=datetime.fromtimestamp(feed['fetched'],timezone(timedelta(hours=9))).strftime('%m/%d %H:%M')
         st.caption(tr('TMDB 인기 급상승 · 조회 시각 (KST)','TMDB trending · fetched (KST)','TMDBトレンド・取得時刻(KST)','TMDB趋势 · 获取时间(KST)')+' '+fetched+' · '+tr('5분 캐시','5-min cache','5分キャッシュ','5分钟缓存'))
         if feed['partial']:st.caption(tr('일부 페이지 조회 실패 · 확보된 결과만 표시','Partial results · some pages unavailable','一部取得失敗','部分结果'))
