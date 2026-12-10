@@ -3413,15 +3413,16 @@ st.markdown('<div class="footer"><div>CINE HUB V23 &nbsp; / &nbsp; Independent f
 
 FIX_SURFACE = '#1b1d22' if DARK else '#ffffff'
 FIX_BG = '#101114' if DARK else '#f8f7f4'
-FIX_TEXT = '#f6f5f2' if DARK else '#202124'
+FIX_TEXT = '#f6f5f2' if DARK else '#17191b'
 FIX_MUTED = '#a2a5ad' if DARK else '#64676e'
 FIX_LINE = '#303238' if DARK else '#dededc'
 FIX_ACCENT = '#ff7366' if DARK else '#a12d25'
 
 st.markdown(f'''<style>
-/* V28.2 Hotfix: Explicit HEX colors for portal popovers/dropdowns, BaseWeb inputs & browser autofill */
+/* V28.3 Hotfix: Force text contrast on BaseWeb selectboxes, inputs, and buttons across Light/Dark themes & system dark mode */
 .stApp [data-baseweb="select"],
 .stApp [data-baseweb="select"] > div,
+.stApp [data-baseweb="select"] > div > div,
 .stApp [data-baseweb="select"] [data-baseweb="tag"],
 .stApp [data-baseweb="input"],
 .stApp [data-baseweb="input"] > div,
@@ -3437,17 +3438,25 @@ st.markdown(f'''<style>
     background: {FIX_SURFACE} !important;
     color: {FIX_TEXT} !important;
     border-color: {FIX_LINE} !important;
+    color-scheme: {'dark' if DARK else 'light'} !important;
 }}
 
 .stApp [data-baseweb="select"] *,
+.stApp [data-baseweb="select"] div,
+.stApp [data-baseweb="select"] span,
+.stApp [data-baseweb="select"] input,
+.stApp [data-baseweb="select"] p,
 .stApp [data-baseweb="input"] input,
 .stApp [data-baseweb="base-input"] input,
 .stApp [data-baseweb="textarea"] textarea,
 [data-testid="stSidebar"] [data-baseweb="select"] *,
+[data-testid="stSidebar"] [data-baseweb="select"] div,
+[data-testid="stSidebar"] [data-baseweb="select"] span,
 [data-testid="stSidebar"] [data-baseweb="input"] input {{
     color: {FIX_TEXT} !important;
     fill: {FIX_TEXT} !important;
     -webkit-text-fill-color: {FIX_TEXT} !important;
+    opacity: 1 !important;
 }}
 
 /* 브라우저 자동완성(Autofill) 흰 배경/어두운 글씨 강제 덮어쓰기 */
@@ -3473,6 +3482,7 @@ ul[role="listbox"] {{
     background: {FIX_SURFACE} !important;
     color: {FIX_TEXT} !important;
     border: 1px solid {FIX_LINE} !important;
+    color-scheme: {'dark' if DARK else 'light'} !important;
 }}
 
 div[data-baseweb="popover"] li,
@@ -3487,6 +3497,7 @@ div[role="option"] *,
     background: {FIX_SURFACE} !important;
     color: {FIX_TEXT} !important;
     -webkit-text-fill-color: {FIX_TEXT} !important;
+    opacity: 1 !important;
 }}
 
 li[role="option"]:hover,
@@ -3545,3 +3556,30 @@ div[role="option"][aria-selected="true"] * {{
     -webkit-text-fill-color: {FIX_ACCENT} !important;
 }}
 </style>''', unsafe_allow_html=True)
+
+st_components.html(f'''
+<script>
+(function(){{
+  const p = window.parent;
+  if (!p || !p.document) return;
+  const doc = p.document;
+  const targetColor = "{FIX_TEXT}";
+  const targetBg = "{FIX_SURFACE}";
+  function fixSelectText() {{
+    doc.querySelectorAll('[data-baseweb="select"], [data-baseweb="select"] div, [data-baseweb="select"] span, [data-baseweb="select"] input').forEach(el => {{
+      if (el.tagName === 'SVG' || el.tagName === 'PATH') return;
+      el.style.setProperty('color', targetColor, 'important');
+      el.style.setProperty('-webkit-text-fill-color', targetColor, 'important');
+      el.style.setProperty('opacity', '1', 'important');
+    }});
+    doc.querySelectorAll('[data-baseweb="select"] > div').forEach(el => {{
+      el.style.setProperty('background-color', targetBg, 'important');
+    }});
+  }}
+  fixSelectText();
+  if (p.__cinehubSelectObserver) p.__cinehubSelectObserver.disconnect();
+  p.__cinehubSelectObserver = new MutationObserver(fixSelectText);
+  p.__cinehubSelectObserver.observe(doc.body, {{childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class']}});
+}})();
+</script>
+''', height=0, width=0)
