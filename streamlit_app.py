@@ -37,7 +37,7 @@ NAV=[('home','홈','Home','ホーム','首页'),('chart','영화 차트','Charts
 DEMO_RAW=[
 (157336,'인터스텔라','Interstellar','2014','US',[878,18],8.6,'/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg','/xJHokMbljvjADYdit5fK5VQsXEG.jpg','인류의 새로운 터전을 찾아 우주로 떠난 탐사대. 시간과 공간을 넘어 이어지는 가족의 이야기.'),
 (496243,'기생충','Parasite','2019','KR',[18,53],8.5,'/7IiTTgloJzvGI1TAYymCfbfl3vT.jpg','/TU9NIjwzjoKPwQHoHshkFcQUCG.jpg','서로 다른 두 가족의 만남이 예기치 않은 사건으로 이어진다.'),
-(155,'다크 나이트','The Dark Knight','2008','US',[28,80],8.5,'/qJ2tW6WMUDux911r6m7haRef0WH.jpg','/hqkIcbrOHL86UncnHIsHVcVmzue.jpg','고담시의 질서와 정의를 둘러싼 이야기.'),
+(155,'다크 나이트','The Dark Knight','2008','US',[28,80],8.5,'/qJ2tW6WMUDux911r6m7haRef0WH.jpg','/nMKdUUepR0i5zn0y1T4CsSB5chy.jpg','고담시의 질서와 정의를 둘러싼 이야기.'),
 (372058,'너의 이름은.','君の名は。','2016','JP',[16,10749],8.5,'/q719jXXEzOoYaps6babgKnONONX.jpg','/dIWwZW7dJJtqC6CgWzYkNVKIUm8.jpg','서로의 일상을 경험하게 된 두 사람이 인연을 찾아간다.'),
 (129,'센과 치히로의 행방불명','千と千尋の神隠し','2001','JP',[16,14],8.5,'/2TeJfUZMGolfDdW6DKhfIWqvq8y.jpg','/Ab8mkHmkYADjU7wQiOkia9BzGvS.jpg','낯선 세계에 들어선 치히로가 가족과 일상을 되찾기 위해 모험한다.'),
 (670,'올드보이','Oldboy','2003','KR',[53,9648],8.2,'/pWDtjs568ZfOTMbURQBYuT4Qxka.jpg','/42bM4R6W16H946mI12e5M5yM2m3.jpg','오랜 시간 갇혀 있던 남자가 자신을 둘러싼 미스터리를 추적한다.'),
@@ -1174,7 +1174,7 @@ def advance_hero(now,count):
 def hero_panel(m,pos,total,css_class='',hidden=False):
     bg=image_url(m.get('backdrop_path'),'w1280') or image_url(m.get('poster_path'),'w780')
     fb=image_url(m.get('poster_path'),'w780')
-    onerror_attr=f"if(this.src!=='{esc(fb)}'){{this.src='{esc(fb)}';}}else{{this.style.display='none';}}" if fb and fb!=bg else "this.style.display='none'"
+    onerror_attr=f"if(!this.dataset.fb){{this.dataset.fb='1';this.src='{esc(fb)}';}}else{{this.style.display='none';}}" if fb and fb!=bg else "this.style.display='none'"
     art=f'<img class="hero-art" src="{esc(bg)}" alt="" decoding="async" loading="eager" onerror="{onerror_attr}">' if bg else ''
     aria=' aria-hidden="true"' if hidden else ''
     return f'<div class="motion-panel {css_class}"{aria}>{art}<div class="hero-shade"></div><div class="hero-copy"><div class="hero-kicker">THE SPOTLIGHT &nbsp; / &nbsp; CINE HUB SELECT</div><div class="hero-title">{esc(label(m))}</div>{original_html(m,"hero-original")}<div class="hero-meta"><b>★ {score(m)}</b><span>{esc(year(m))}</span><span>{esc(genres(m))}</span></div><div class="hero-desc">{esc(m.get("overview") or tr("작품 상세에서 더 알아보세요.","Discover more in the film details.","作品詳細をご覧ください。","查看电影详情。"))}</div></div><div class="hero-index">{pos+1:02d} &nbsp; / &nbsp; {total:02d}</div></div>'
@@ -3409,3 +3409,93 @@ elif page=='business':
         st.caption(tr('실제 이용자 추적이나 광고 타기팅은 포함하지 않습니다. 운영비·세금 등은 반영하지 않은 예상 매출입니다.','No actual user tracking or ad targeting. Operating costs and taxes are not deducted.','実際の追跡や広告ターゲティングは行いません。運営費や税金は未控除です。','不包含实际用户追踪或广告定向，未扣除运营成本和税费。'))
 
 st.markdown('<div class="footer"><div>CINE HUB V23 &nbsp; / &nbsp; Independent film & animation discovery</div><div>Film data & images: <a href="https://www.themoviedb.org" target="_blank">TMDB</a> &nbsp; · &nbsp; Watch data: JustWatch via TMDB<br>This product uses the TMDB API but is not endorsed or certified by TMDB.</div></div>',unsafe_allow_html=True)
+
+
+st.markdown('''<style>
+/* V28 Hotfix: Fix white-on-white contrast in Selectbox (Beginner/Intermediate/Advanced), Search Input, and Form Buttons */
+.stApp [data-baseweb="select"],
+.stApp [data-baseweb="select"] > div,
+.stApp [data-baseweb="select"] div[class*="control"],
+.stApp [data-baseweb="select"] div[class*="valueContainer"],
+.stApp [data-baseweb="select"] div[class*="singleValue"] {
+    background-color: var(--surface) !important;
+    color: var(--text) !important;
+    border-color: var(--line) !important;
+}
+.stApp [data-baseweb="select"] span,
+.stApp [data-baseweb="select"] div,
+.stApp [data-baseweb="select"] input,
+.stApp [data-baseweb="select"] svg {
+    color: var(--text) !important;
+    fill: var(--text) !important;
+    -webkit-text-fill-color: var(--text) !important;
+}
+div[data-baseweb="popover"],
+div[data-baseweb="popover"] > div,
+ul[data-baseweb="menu"],
+div[role="listbox"],
+ul[role="listbox"] {
+    background-color: var(--surface) !important;
+    border: 1px solid var(--line) !important;
+    color: var(--text) !important;
+}
+li[role="option"],
+div[role="option"],
+[data-baseweb="menu"] li,
+[data-baseweb="menu"] li * {
+    background-color: var(--surface) !important;
+    color: var(--text) !important;
+    -webkit-text-fill-color: var(--text) !important;
+}
+li[role="option"]:hover,
+div[role="option"]:hover,
+li[role="option"][aria-selected="true"],
+div[role="option"][aria-selected="true"] {
+    background-color: var(--line) !important;
+    color: var(--accent) !important;
+    -webkit-text-fill-color: var(--accent) !important;
+}
+.stApp [data-baseweb="input"],
+.stApp [data-baseweb="input"] > div,
+.stApp [data-baseweb="base-input"],
+.stApp [data-baseweb="base-input"] > div,
+.stApp [data-baseweb="textarea"],
+.stApp [data-baseweb="textarea"] > div {
+    background-color: var(--surface) !important;
+    color: var(--text) !important;
+    border-color: var(--line) !important;
+}
+.stApp input,
+.stApp textarea {
+    background-color: transparent !important;
+    color: var(--text) !important;
+    -webkit-text-fill-color: var(--text) !important;
+}
+.stApp input::placeholder,
+.stApp textarea::placeholder {
+    color: var(--muted) !important;
+    -webkit-text-fill-color: var(--muted) !important;
+    opacity: 1 !important;
+}
+.stApp [data-testid="stFormSubmitButton"] button,
+.stApp .st-key-global_search_form button {
+    background-color: var(--surface) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--line) !important;
+}
+.stApp [data-testid="stFormSubmitButton"] button p,
+.stApp .st-key-global_search_form button p {
+    color: var(--text) !important;
+    -webkit-text-fill-color: var(--text) !important;
+}
+.stApp [data-testid="stFormSubmitButton"] button:hover,
+.stApp .st-key-global_search_form button:hover {
+    border-color: var(--accent) !important;
+    color: var(--accent) !important;
+}
+.stApp [data-testid="stFormSubmitButton"] button:hover p,
+.stApp .st-key-global_search_form button:hover p {
+    color: var(--accent) !important;
+    -webkit-text-fill-color: var(--accent) !important;
+}
+</style>''', unsafe_allow_html=True)
