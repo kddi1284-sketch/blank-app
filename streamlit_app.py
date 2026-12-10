@@ -3411,95 +3411,137 @@ elif page=='business':
 st.markdown('<div class="footer"><div>CINE HUB V23 &nbsp; / &nbsp; Independent film & animation discovery</div><div>Film data & images: <a href="https://www.themoviedb.org" target="_blank">TMDB</a> &nbsp; · &nbsp; Watch data: JustWatch via TMDB<br>This product uses the TMDB API but is not endorsed or certified by TMDB.</div></div>',unsafe_allow_html=True)
 
 
-st.markdown('''<style>
-/* V28.1 Hotfix: Deep-override nested BaseWeb white backgrounds & force high-contrast text colors */
-.stApp [data-baseweb="select"],
-.stApp [data-baseweb="select"] div,
-.stApp [data-baseweb="input"],
-.stApp [data-baseweb="input"] div,
-.stApp [data-baseweb="base-input"],
-.stApp [data-baseweb="base-input"] div,
-.stApp [data-baseweb="textarea"],
-.stApp [data-baseweb="textarea"] div {
-    background-color: var(--surface) !important;
-    background: var(--surface) !important;
-    color: var(--text) !important;
-    border-color: var(--line) !important;
-}
+FIX_SURFACE = '#1b1d22' if DARK else '#ffffff'
+FIX_BG = '#101114' if DARK else '#f8f7f4'
+FIX_TEXT = '#f6f5f2' if DARK else '#202124'
+FIX_MUTED = '#a2a5ad' if DARK else '#64676e'
+FIX_LINE = '#303238' if DARK else '#dededc'
+FIX_ACCENT = '#ff7366' if DARK else '#a12d25'
 
-.stApp [data-baseweb="select"] span,
-.stApp [data-baseweb="select"] p,
-.stApp [data-baseweb="select"] div,
-.stApp [data-baseweb="select"] input,
-.stApp [data-baseweb="select"] svg,
+st.markdown(f'''<style>
+/* V28.2 Hotfix: Explicit HEX colors for portal popovers/dropdowns, BaseWeb inputs & browser autofill */
+.stApp [data-baseweb="select"],
+.stApp [data-baseweb="select"] > div,
+.stApp [data-baseweb="select"] [data-baseweb="tag"],
+.stApp [data-baseweb="input"],
+.stApp [data-baseweb="input"] > div,
+.stApp [data-baseweb="base-input"],
+.stApp [data-baseweb="base-input"] > div,
+.stApp [data-baseweb="textarea"],
+.stApp [data-baseweb="textarea"] > div,
+[data-testid="stSidebar"] [data-baseweb="select"],
+[data-testid="stSidebar"] [data-baseweb="select"] > div,
+[data-testid="stSidebar"] [data-baseweb="input"],
+[data-testid="stSidebar"] [data-baseweb="input"] > div {{
+    background-color: {FIX_SURFACE} !important;
+    background: {FIX_SURFACE} !important;
+    color: {FIX_TEXT} !important;
+    border-color: {FIX_LINE} !important;
+}}
+
+.stApp [data-baseweb="select"] *,
 .stApp [data-baseweb="input"] input,
 .stApp [data-baseweb="base-input"] input,
-.stApp [data-baseweb="textarea"] textarea {
-    color: var(--text) !important;
-    fill: var(--text) !important;
-    -webkit-text-fill-color: var(--text) !important;
-}
+.stApp [data-baseweb="textarea"] textarea,
+[data-testid="stSidebar"] [data-baseweb="select"] *,
+[data-testid="stSidebar"] [data-baseweb="input"] input {{
+    color: {FIX_TEXT} !important;
+    fill: {FIX_TEXT} !important;
+    -webkit-text-fill-color: {FIX_TEXT} !important;
+}}
 
-/* 드롭다운 펼쳤을 때 팝오버 메뉴 (Streamlit 1.40+ 포털 루트 포함) */
+/* 브라우저 자동완성(Autofill) 흰 배경/어두운 글씨 강제 덮어쓰기 */
+.stApp input:-webkit-autofill,
+.stApp input:-webkit-autofill:hover,
+.stApp input:-webkit-autofill:focus,
+.stApp textarea:-webkit-autofill,
+[data-testid="stSidebar"] input:-webkit-autofill {{
+    -webkit-box-shadow: 0 0 0 1000px {FIX_SURFACE} inset !important;
+    box-shadow: 0 0 0 1000px {FIX_SURFACE} inset !important;
+    -webkit-text-fill-color: {FIX_TEXT} !important;
+    caret-color: {FIX_TEXT} !important;
+}}
+
+/* 드롭다운 펼쳤을 때 포털 팝오버 메뉴 (.stApp 바깥 body 루트에 렌더링되므로 직접 HEX 지정 필수) */
 div[data-baseweb="popover"],
-div[data-baseweb="popover"] div,
+div[data-baseweb="popover"] > div,
+div[data-baseweb="popover"] ul,
 ul[data-baseweb="menu"],
 div[role="listbox"],
-ul[role="listbox"] {
-    background-color: var(--surface) !important;
-    background: var(--surface) !important;
-    color: var(--text) !important;
-}
+ul[role="listbox"] {{
+    background-color: {FIX_SURFACE} !important;
+    background: {FIX_SURFACE} !important;
+    color: {FIX_TEXT} !important;
+    border: 1px solid {FIX_LINE} !important;
+}}
 
+div[data-baseweb="popover"] li,
+div[data-baseweb="popover"] li *,
 li[role="option"],
+li[role="option"] *,
 div[role="option"],
+div[role="option"] *,
 [data-baseweb="menu"] li,
-[data-baseweb="menu"] li * {
-    background-color: var(--surface) !important;
-    background: var(--surface) !important;
-    color: var(--text) !important;
-    -webkit-text-fill-color: var(--text) !important;
-}
+[data-baseweb="menu"] li * {{
+    background-color: {FIX_SURFACE} !important;
+    background: {FIX_SURFACE} !important;
+    color: {FIX_TEXT} !important;
+    -webkit-text-fill-color: {FIX_TEXT} !important;
+}}
 
 li[role="option"]:hover,
+li[role="option"]:hover *,
 div[role="option"]:hover,
+div[role="option"]:hover *,
 li[role="option"][aria-selected="true"],
-div[role="option"][aria-selected="true"] {
-    background-color: var(--line) !important;
-    background: var(--line) !important;
-    color: var(--accent) !important;
-    -webkit-text-fill-color: var(--accent) !important;
-}
+li[role="option"][aria-selected="true"] *,
+div[role="option"][aria-selected="true"],
+div[role="option"][aria-selected="true"] * {{
+    background-color: {FIX_LINE} !important;
+    background: {FIX_LINE} !important;
+    color: {FIX_ACCENT} !important;
+    -webkit-text-fill-color: {FIX_ACCENT} !important;
+}}
 
-/* 검색창 플레이스홀더 */
+/* Streamlit 툴팁 / 팝오버 / 다이얼로그 / 멀티셀렉트 태그 대비 보정 */
+[data-testid="stTooltipContent"],
+[data-baseweb="tooltip"],
+[data-baseweb="tooltip"] > div {{
+    background-color: {FIX_SURFACE} !important;
+    color: {FIX_TEXT} !important;
+    border: 1px solid {FIX_LINE} !important;
+}}
+
+/* 검색창 및 입력창 플레이스홀더 */
 .stApp input::placeholder,
-.stApp textarea::placeholder {
-    color: var(--muted) !important;
-    -webkit-text-fill-color: var(--muted) !important;
+.stApp textarea::placeholder,
+[data-testid="stSidebar"] input::placeholder {{
+    color: {FIX_MUTED} !important;
+    -webkit-text-fill-color: {FIX_MUTED} !important;
     opacity: 1 !important;
-}
+}}
 
-/* 검색 폼 제출 버튼 */
+/* 검색 폼 제출 버튼 & 보조 버튼 가시성 보정 */
 .stApp [data-testid="stFormSubmitButton"] button,
-.stApp .st-key-global_search_form button {
-    background-color: var(--surface) !important;
-    background: var(--surface) !important;
-    color: var(--text) !important;
-    border: 1px solid var(--line) !important;
-}
+.stApp .st-key-global_search_form button {{
+    background-color: {FIX_SURFACE} !important;
+    background: {FIX_SURFACE} !important;
+    color: {FIX_TEXT} !important;
+    border: 1px solid {FIX_LINE} !important;
+}}
 .stApp [data-testid="stFormSubmitButton"] button p,
-.stApp .st-key-global_search_form button p {
-    color: var(--text) !important;
-    -webkit-text-fill-color: var(--text) !important;
-}
+.stApp .st-key-global_search_form button p {{
+    color: {FIX_TEXT} !important;
+    -webkit-text-fill-color: {FIX_TEXT} !important;
+}}
 .stApp [data-testid="stFormSubmitButton"] button:hover,
-.stApp .st-key-global_search_form button:hover {
-    border-color: var(--accent) !important;
-    color: var(--accent) !important;
-}
+.stApp .st-key-global_search_form button:hover {{
+    border-color: {FIX_ACCENT} !important;
+    color: {FIX_ACCENT} !important;
+}}
 .stApp [data-testid="stFormSubmitButton"] button:hover p,
-.stApp .st-key-global_search_form button:hover p {
-    color: var(--accent) !important;
-    -webkit-text-fill-color: var(--accent) !important;
-}
+.stApp .st-key-global_search_form button:hover p {{
+    color: {FIX_ACCENT} !important;
+    -webkit-text-fill-color: {FIX_ACCENT} !important;
+}}
 </style>''', unsafe_allow_html=True)
