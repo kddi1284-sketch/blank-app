@@ -3418,10 +3418,7 @@ FIX_MUTED = '#a2a5ad' if DARK else '#64676e'
 FIX_LINE = '#303238' if DARK else '#dededc'
 FIX_ACCENT = '#ff7366' if DARK else '#a12d25'
 
-# V28.4 Hotfix: Theme-explicit CSS classes (.cine-theme-dark / .cine-theme-light) + root token override
-# Because iOS/Safari system dark mode or Streamlit's default theme can keep BaseWeb selectboxes white
-# while setting text color to light (#f6f5f2) — or vice versa — we read the actual computed background
-# luminance of each selectbox/input in JS and force dark text on light backgrounds & light text on dark backgrounds.
+# V28.5 Hotfix: Pure CSS deep-descendant override for iPadOS/Safari & Streamlit Cloud sandbox
 st.markdown(f"""<style>
 :root {{
     --text-color: {FIX_TEXT} !important;
@@ -3429,46 +3426,55 @@ st.markdown(f"""<style>
     --secondary-background-color: {FIX_SURFACE} !important;
 }}
 
+/* 1. 셀렉트박스, 입력창, 검색창의 모든 내부 중첩 래퍼(div) 배경색까지 강제 통일 */
 .stApp [data-baseweb="select"],
-.stApp [data-baseweb="select"] > div,
-.stApp [data-baseweb="select"] > div > div,
-.stApp [data-baseweb="select"] [data-baseweb="tag"],
+.stApp [data-baseweb="select"] div,
 .stApp [data-baseweb="input"],
-.stApp [data-baseweb="input"] > div,
+.stApp [data-baseweb="input"] div,
 .stApp [data-baseweb="base-input"],
-.stApp [data-baseweb="base-input"] > div,
+.stApp [data-baseweb="base-input"] div,
 .stApp [data-baseweb="textarea"],
-.stApp [data-baseweb="textarea"] > div,
+.stApp [data-baseweb="textarea"] div,
+.st-key-global_search_form [data-baseweb="input"],
+.st-key-global_search_form [data-baseweb="input"] div,
 [data-testid="stSidebar"] [data-baseweb="select"],
-[data-testid="stSidebar"] [data-baseweb="select"] > div,
+[data-testid="stSidebar"] [data-baseweb="select"] div,
 [data-testid="stSidebar"] [data-baseweb="input"],
-[data-testid="stSidebar"] [data-baseweb="input"] > div {{
+[data-testid="stSidebar"] [data-baseweb="input"] div {{
     background-color: {FIX_SURFACE} !important;
     background: {FIX_SURFACE} !important;
-    color: {FIX_TEXT} !important;
     border-color: {FIX_LINE} !important;
     color-scheme: {'dark' if DARK else 'light'} !important;
 }}
 
+/* 멀티셀렉트 선택된 태그 칩(Chip)만 구분되도록 테두리/배경 보정 */
+.stApp [data-baseweb="select"] [data-baseweb="tag"] {{
+    background-color: {FIX_LINE} !important;
+}}
+
+/* 2. 내부 모든 텍스트·아이콘·iOS Safari 텍스트 채우기 색상 강제 지정 */
 .stApp [data-baseweb="select"] *,
-.stApp [data-baseweb="select"] div,
-.stApp [data-baseweb="select"] span,
-.stApp [data-baseweb="select"] input,
-.stApp [data-baseweb="select"] p,
-.stApp [data-baseweb="input"] input,
-.stApp [data-baseweb="base-input"] input,
-.stApp [data-baseweb="textarea"] textarea,
+.stApp [data-baseweb="input"] *,
+.stApp [data-baseweb="base-input"] *,
+.stApp [data-baseweb="textarea"] *,
 [data-testid="stSidebar"] [data-baseweb="select"] *,
-[data-testid="stSidebar"] [data-baseweb="select"] div,
-[data-testid="stSidebar"] [data-baseweb="select"] span,
-[data-testid="stSidebar"] [data-baseweb="input"] input {{
+[data-testid="stSidebar"] [data-baseweb="input"] * {{
     color: {FIX_TEXT} !important;
     fill: {FIX_TEXT} !important;
     -webkit-text-fill-color: {FIX_TEXT} !important;
     opacity: 1 !important;
 }}
 
-/* 브라우저 자동완성(Autofill) 흰 배경/어두운 글씨 강제 덮어쓰기 */
+/* 3. 플레이스홀더(힌트 문구) 색상 */
+.stApp input::placeholder,
+.stApp textarea::placeholder,
+[data-testid="stSidebar"] input::placeholder {{
+    color: {FIX_MUTED} !important;
+    -webkit-text-fill-color: {FIX_MUTED} !important;
+    opacity: 1 !important;
+}}
+
+/* 4. 브라우저 자동완성(Autofill) 흰 배경/어두운 글씨 강제 덮어쓰기 */
 .stApp input:-webkit-autofill,
 .stApp input:-webkit-autofill:hover,
 .stApp input:-webkit-autofill:focus,
@@ -3480,33 +3486,19 @@ st.markdown(f"""<style>
     caret-color: {FIX_TEXT} !important;
 }}
 
-/* 드롭다운 펼쳤을 때 포털 팝오버 메뉴 (.stApp 바깥 body 루트에 렌더링되므로 직접 HEX 지정 필수) */
+/* 5. 드롭다운 펼쳤을 때 팝업 메뉴 (body 루트 포털) */
 div[data-baseweb="popover"],
-div[data-baseweb="popover"] > div,
+div[data-baseweb="popover"] div,
 div[data-baseweb="popover"] ul,
 ul[data-baseweb="menu"],
 div[role="listbox"],
-ul[role="listbox"] {{
-    background-color: {FIX_SURFACE} !important;
-    background: {FIX_SURFACE} !important;
-    color: {FIX_TEXT} !important;
-    border: 1px solid {FIX_LINE} !important;
-    color-scheme: {'dark' if DARK else 'light'} !important;
-}}
-
-div[data-baseweb="popover"] li,
-div[data-baseweb="popover"] li *,
+ul[role="listbox"],
 li[role="option"],
-li[role="option"] *,
-div[role="option"],
-div[role="option"] *,
-[data-baseweb="menu"] li,
-[data-baseweb="menu"] li * {{
+div[role="option"] {{
     background-color: {FIX_SURFACE} !important;
     background: {FIX_SURFACE} !important;
     color: {FIX_TEXT} !important;
     -webkit-text-fill-color: {FIX_TEXT} !important;
-    opacity: 1 !important;
 }}
 
 li[role="option"]:hover,
@@ -3518,141 +3510,7 @@ li[role="option"][aria-selected="true"] *,
 div[role="option"][aria-selected="true"],
 div[role="option"][aria-selected="true"] * {{
     background-color: {FIX_LINE} !important;
-    background: {FIX_LINE} !important;
-    color: {FIX_ACCENT} !important;
-    -webkit-text-fill-color: {FIX_ACCENT} !important;
-}}
-
-/* Streamlit 툴팁 / 팝오버 / 다이얼로그 / 멀티셀렉트 태그 대비 보정 */
-[data-testid="stTooltipContent"],
-[data-baseweb="tooltip"],
-[data-baseweb="tooltip"] > div {{
-    background-color: {FIX_SURFACE} !important;
-    color: {FIX_TEXT} !important;
-    border: 1px solid {FIX_LINE} !important;
-}}
-
-/* 검색창 및 입력창 플레이스홀더 */
-.stApp input::placeholder,
-.stApp textarea::placeholder,
-[data-testid="stSidebar"] input::placeholder {{
-    color: {FIX_MUTED} !important;
-    -webkit-text-fill-color: {FIX_MUTED} !important;
-    opacity: 1 !important;
-}}
-
-/* 검색 폼 제출 버튼 & 보조 버튼 가시성 보정 */
-.stApp [data-testid="stFormSubmitButton"] button,
-.stApp .st-key-global_search_form button {{
-    background-color: {FIX_SURFACE} !important;
-    background: {FIX_SURFACE} !important;
-    color: {FIX_TEXT} !important;
-    border: 1px solid {FIX_LINE} !important;
-}}
-.stApp [data-testid="stFormSubmitButton"] button p,
-.stApp .st-key-global_search_form button p {{
-    color: {FIX_TEXT} !important;
-    -webkit-text-fill-color: {FIX_TEXT} !important;
-}}
-.stApp [data-testid="stFormSubmitButton"] button:hover,
-.stApp .st-key-global_search_form button:hover {{
-    border-color: {FIX_ACCENT} !important;
-    color: {FIX_ACCENT} !important;
-}}
-.stApp [data-testid="stFormSubmitButton"] button:hover p,
-.stApp .st-key-global_search_form button:hover p {{
     color: {FIX_ACCENT} !important;
     -webkit-text-fill-color: {FIX_ACCENT} !important;
 }}
 </style>""", unsafe_allow_html=True)
-
-st_components.html(f"""
-<script>
-(function(){{
-  const p = window.parent;
-  if (!p || !p.document) return;
-  const doc = p.document;
-  const isDarkTheme = {'true' if DARK else 'false'};
-  const targetColor = "{FIX_TEXT}";
-  const targetBg = "{FIX_SURFACE}";
-
-  // Dynamically inject/update a <style> tag in parent <head> so theme switches take effect immediately
-  let styleEl = doc.getElementById('cinehub-v28-contrast-style');
-  if (!styleEl) {{
-    styleEl = doc.createElement('style');
-    styleEl.id = 'cinehub-v28-contrast-style';
-    doc.head.appendChild(styleEl);
-  }}
-  styleEl.textContent = `
-    [data-baseweb="select"],
-    [data-baseweb="select"] > div,
-    [data-baseweb="select"] > div > div,
-    [data-baseweb="input"],
-    [data-baseweb="input"] > div {{
-      background-color: ${{targetBg}} !important;
-      color: ${{targetColor}} !important;
-    }}
-    [data-baseweb="select"] div,
-    [data-baseweb="select"] span,
-    [data-baseweb="select"] input,
-    [data-baseweb="select"] p,
-    [data-baseweb="input"] input {{
-      color: ${{targetColor}} !important;
-      -webkit-text-fill-color: ${{targetColor}} !important;
-      opacity: 1 !important;
-    }}
-    div[data-baseweb="popover"] li,
-    div[data-baseweb="popover"] li *,
-    li[role="option"],
-    li[role="option"] *,
-    div[role="option"],
-    div[role="option"] * {{
-      background-color: ${{targetBg}} !important;
-      color: ${{targetColor}} !important;
-      -webkit-text-fill-color: ${{targetColor}} !important;
-    }}
-  `;
-
-  function parseRgb(str) {{
-    const m = str && str.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
-    if (!m) return null;
-    const a = m[4] !== undefined ? parseFloat(m[4]) : 1;
-    if (a < 0.1) return null;
-    return [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)];
-  }}
-
-  function getEffectiveBg(el) {{
-    let cur = el;
-    while (cur && cur !== doc.documentElement) {{
-      const rgb = parseRgb(p.getComputedStyle(cur).backgroundColor);
-      if (rgb) return rgb;
-      cur = cur.parentElement;
-    }}
-    return isDarkTheme ? [27, 29, 34] : [255, 255, 255];
-  }}
-
-  function fixSelectText() {{
-    doc.querySelectorAll('[data-baseweb="select"] > div').forEach(el => {{
-      el.style.setProperty('background-color', targetBg, 'important');
-    }});
-    doc.querySelectorAll('[data-baseweb="select"], [data-baseweb="select"] div, [data-baseweb="select"] span, [data-baseweb="select"] input, [data-baseweb="input"] input').forEach(el => {{
-      if (el.tagName === 'SVG' || el.tagName === 'PATH') return;
-      // Measure actual rendered background luminance so white boxes ALWAYS get dark text (#17191b)
-      const [r, g, b] = getEffectiveBg(el);
-      const luminance = (0.299 * r + 0.587 * g + 0.114 * b);
-      const safeText = luminance > 140 ? '#17191b' : '#f6f5f2';
-      el.style.setProperty('color', safeText, 'important');
-      el.style.setProperty('-webkit-text-fill-color', safeText, 'important');
-      el.style.setProperty('opacity', '1', 'important');
-    }});
-  }}
-
-  fixSelectText();
-  if (p.__cinehubContrastTimer) p.clearInterval(p.__cinehubContrastTimer);
-  p.__cinehubContrastTimer = p.setInterval(fixSelectText, 400);
-  if (p.__cinehubSelectObserver) p.__cinehubSelectObserver.disconnect();
-  p.__cinehubSelectObserver = new MutationObserver(fixSelectText);
-  p.__cinehubSelectObserver.observe(doc.body, {{childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class']}});
-}})();
-</script>
-""", height=0, width=0)
