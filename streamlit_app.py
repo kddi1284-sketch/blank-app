@@ -3418,8 +3418,17 @@ FIX_MUTED = '#a2a5ad' if DARK else '#64676e'
 FIX_LINE = '#303238' if DARK else '#dededc'
 FIX_ACCENT = '#ff7366' if DARK else '#a12d25'
 
-st.markdown(f'''<style>
-/* V28.3 Hotfix: Force text contrast on BaseWeb selectboxes, inputs, and buttons across Light/Dark themes & system dark mode */
+# V28.4 Hotfix: Theme-explicit CSS classes (.cine-theme-dark / .cine-theme-light) + root token override
+# Because iOS/Safari system dark mode or Streamlit's default theme can keep BaseWeb selectboxes white
+# while setting text color to light (#f6f5f2) — or vice versa — we read the actual computed background
+# luminance of each selectbox/input in JS and force dark text on light backgrounds & light text on dark backgrounds.
+st.markdown(f"""<style>
+:root {{
+    --text-color: {FIX_TEXT} !important;
+    --background-color: {FIX_BG} !important;
+    --secondary-background-color: {FIX_SURFACE} !important;
+}}
+
 .stApp [data-baseweb="select"],
 .stApp [data-baseweb="select"] > div,
 .stApp [data-baseweb="select"] > div > div,
@@ -3555,31 +3564,95 @@ div[role="option"][aria-selected="true"] * {{
     color: {FIX_ACCENT} !important;
     -webkit-text-fill-color: {FIX_ACCENT} !important;
 }}
-</style>''', unsafe_allow_html=True)
+</style>""", unsafe_allow_html=True)
 
-st_components.html(f'''
+st_components.html(f"""
 <script>
 (function(){{
   const p = window.parent;
   if (!p || !p.document) return;
   const doc = p.document;
+  const isDarkTheme = {'true' if DARK else 'false'};
   const targetColor = "{FIX_TEXT}";
   const targetBg = "{FIX_SURFACE}";
+
+  // Dynamically inject/update a <style> tag in parent <head> so theme switches take effect immediately
+  let styleEl = doc.getElementById('cinehub-v28-contrast-style');
+  if (!styleEl) {{
+    styleEl = doc.createElement('style');
+    styleEl.id = 'cinehub-v28-contrast-style';
+    doc.head.appendChild(styleEl);
+  }}
+  styleEl.textContent = `
+    [data-baseweb="select"],
+    [data-baseweb="select"] > div,
+    [data-baseweb="select"] > div > div,
+    [data-baseweb="input"],
+    [data-baseweb="input"] > div {{
+      background-color: ${{targetBg}} !important;
+      color: ${{targetColor}} !important;
+    }}
+    [data-baseweb="select"] div,
+    [data-baseweb="select"] span,
+    [data-baseweb="select"] input,
+    [data-baseweb="select"] p,
+    [data-baseweb="input"] input {{
+      color: ${{targetColor}} !important;
+      -webkit-text-fill-color: ${{targetColor}} !important;
+      opacity: 1 !important;
+    }}
+    div[data-baseweb="popover"] li,
+    div[data-baseweb="popover"] li *,
+    li[role="option"],
+    li[role="option"] *,
+    div[role="option"],
+    div[role="option"] * {{
+      background-color: ${{targetBg}} !important;
+      color: ${{targetColor}} !important;
+      -webkit-text-fill-color: ${{targetColor}} !important;
+    }}
+  `;
+
+  function parseRgb(str) {{
+    const m = str && str.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+    if (!m) return null;
+    const a = m[4] !== undefined ? parseFloat(m[4]) : 1;
+    if (a < 0.1) return null;
+    return [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)];
+  }}
+
+  function getEffectiveBg(el) {{
+    let cur = el;
+    while (cur && cur !== doc.documentElement) {{
+      const rgb = parseRgb(p.getComputedStyle(cur).backgroundColor);
+      if (rgb) return rgb;
+      cur = cur.parentElement;
+    }}
+    return isDarkTheme ? [27, 29, 34] : [255, 255, 255];
+  }}
+
   function fixSelectText() {{
-    doc.querySelectorAll('[data-baseweb="select"], [data-baseweb="select"] div, [data-baseweb="select"] span, [data-baseweb="select"] input').forEach(el => {{
-      if (el.tagName === 'SVG' || el.tagName === 'PATH') return;
-      el.style.setProperty('color', targetColor, 'important');
-      el.style.setProperty('-webkit-text-fill-color', targetColor, 'important');
-      el.style.setProperty('opacity', '1', 'important');
-    }});
     doc.querySelectorAll('[data-baseweb="select"] > div').forEach(el => {{
       el.style.setProperty('background-color', targetBg, 'important');
     }});
+    doc.querySelectorAll('[data-baseweb="select"], [data-baseweb="select"] div, [data-baseweb="select"] span, [data-baseweb="select"] input, [data-baseweb="input"] input').forEach(el => {{
+      if (el.tagName === 'SVG' || el.tagName === 'PATH') return;
+      // Measure actual rendered background luminance so white boxes ALWAYS get dark text (#17191b)
+      const [r, g, b] = getEffectiveBg(el);
+      const luminance = (0.299 * r + 0.587 * g + 0.114 * b);
+      const safeText = luminance > 140 ? '#17191b' : '#f6f5f2';
+      el.style.setProperty('color', safeText, 'important');
+      el.style.setProperty('-webkit-text-fill-color', safeText, 'important');
+      el.style.setProperty('opacity', '1', 'important');
+    }});
   }}
+
   fixSelectText();
+  if (p.__cinehubContrastTimer) p.clearInterval(p.__cinehubContrastTimer);
+  p.__cinehubContrastTimer = p.setInterval(fixSelectText, 400);
   if (p.__cinehubSelectObserver) p.__cinehubSelectObserver.disconnect();
   p.__cinehubSelectObserver = new MutationObserver(fixSelectText);
   p.__cinehubSelectObserver.observe(doc.body, {{childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class']}});
 }})();
 </script>
-''', height=0, width=0)
+""", height=0, width=0)
