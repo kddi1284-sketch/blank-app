@@ -36,7 +36,7 @@ NAV=[('home','홈','Home','ホーム','首页'),('chart','영화 차트','Charts
 # A small offline catalog. Scores are illustrative, not current ratings.
 DEMO_RAW=[
 (157336,'인터스텔라','Interstellar','2014','US',[878,18],8.6,'/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg','/xJHokMbljvjADYdit5fK5VQsXEG.jpg','인류의 새로운 터전을 찾아 우주로 떠난 탐사대. 시간과 공간을 넘어 이어지는 가족의 이야기.'),
-(496243,'기생충','Parasite','2019','KR',[18,53],8.5,'/7BsvSuDQuoqhWmU2fL7W2GOcZHU.jpg','/TU9NIjwzjoKPwQHoHshkFcQUCG.jpg','서로 다른 두 가족의 만남이 예기치 않은 사건으로 이어진다.'),
+(496243,'기생충','Parasite','2019','KR',[18,53],8.5,'/7IiTTgloJzvGI1TAYymCfbfl3vT.jpg','/TU9NIjwzjoKPwQHoHshkFcQUCG.jpg','서로 다른 두 가족의 만남이 예기치 않은 사건으로 이어진다.'),
 (155,'다크 나이트','The Dark Knight','2008','US',[28,80],8.5,'/qJ2tW6WMUDux911r6m7haRef0WH.jpg','/hqkIcbrOHL86UncnHIsHVcVmzue.jpg','고담시의 질서와 정의를 둘러싼 이야기.'),
 (372058,'너의 이름은.','君の名は。','2016','JP',[16,10749],8.5,'/q719jXXEzOoYaps6babgKnONONX.jpg','/dIWwZW7dJJtqC6CgWzYkNVKIUm8.jpg','서로의 일상을 경험하게 된 두 사람이 인연을 찾아간다.'),
 (129,'센과 치히로의 행방불명','千と千尋の神隠し','2001','JP',[16,14],8.5,'/2TeJfUZMGolfDdW6DKhfIWqvq8y.jpg','/Ab8mkHmkYADjU7wQiOkia9BzGvS.jpg','낯선 세계에 들어선 치히로가 가족과 일상을 되찾기 위해 모험한다.'),
