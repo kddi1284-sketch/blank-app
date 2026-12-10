@@ -3412,7 +3412,7 @@ st.markdown('<div class="footer"><div>CINE HUB V23 &nbsp; / &nbsp; Independent f
 
 
 st.markdown('''<style>
-/* V28.1 Hotfix: Deep-override nested BaseWeb white backgrounds in Streamlit 1.40+ */
+/* V28.1 Hotfix: Deep-override nested BaseWeb white backgrounds & force high-contrast text colors */
 .stApp [data-baseweb="select"],
 .stApp [data-baseweb="select"] div,
 .stApp [data-baseweb="input"],
@@ -3433,13 +3433,14 @@ st.markdown('''<style>
 .stApp [data-baseweb="select"] input,
 .stApp [data-baseweb="select"] svg,
 .stApp [data-baseweb="input"] input,
-.stApp [data-baseweb="base-input"] input {
+.stApp [data-baseweb="base-input"] input,
+.stApp [data-baseweb="textarea"] textarea {
     color: var(--text) !important;
     fill: var(--text) !important;
     -webkit-text-fill-color: var(--text) !important;
 }
 
-/* 드롭다운 펼쳤을 때 팝오버 메뉴 */
+/* 드롭다운 펼쳤을 때 팝오버 메뉴 (Streamlit 1.40+ 포털 루트 포함) */
 div[data-baseweb="popover"],
 div[data-baseweb="popover"] div,
 ul[data-baseweb="menu"],
