@@ -3412,74 +3412,77 @@ st.markdown('<div class="footer"><div>CINE HUB V23 &nbsp; / &nbsp; Independent f
 
 
 st.markdown('''<style>
-/* V28 Hotfix: Fix white-on-white contrast in Selectbox (Beginner/Intermediate/Advanced), Search Input, and Form Buttons */
+/* V28.1 Hotfix: Deep-override nested BaseWeb white backgrounds in Streamlit 1.40+ */
 .stApp [data-baseweb="select"],
-.stApp [data-baseweb="select"] > div,
-.stApp [data-baseweb="select"] div[class*="control"],
-.stApp [data-baseweb="select"] div[class*="valueContainer"],
-.stApp [data-baseweb="select"] div[class*="singleValue"] {
+.stApp [data-baseweb="select"] div,
+.stApp [data-baseweb="input"],
+.stApp [data-baseweb="input"] div,
+.stApp [data-baseweb="base-input"],
+.stApp [data-baseweb="base-input"] div,
+.stApp [data-baseweb="textarea"],
+.stApp [data-baseweb="textarea"] div {
     background-color: var(--surface) !important;
+    background: var(--surface) !important;
     color: var(--text) !important;
     border-color: var(--line) !important;
 }
+
 .stApp [data-baseweb="select"] span,
+.stApp [data-baseweb="select"] p,
 .stApp [data-baseweb="select"] div,
 .stApp [data-baseweb="select"] input,
-.stApp [data-baseweb="select"] svg {
+.stApp [data-baseweb="select"] svg,
+.stApp [data-baseweb="input"] input,
+.stApp [data-baseweb="base-input"] input {
     color: var(--text) !important;
     fill: var(--text) !important;
     -webkit-text-fill-color: var(--text) !important;
 }
+
+/* 드롭다운 펼쳤을 때 팝오버 메뉴 */
 div[data-baseweb="popover"],
-div[data-baseweb="popover"] > div,
+div[data-baseweb="popover"] div,
 ul[data-baseweb="menu"],
 div[role="listbox"],
 ul[role="listbox"] {
     background-color: var(--surface) !important;
-    border: 1px solid var(--line) !important;
+    background: var(--surface) !important;
     color: var(--text) !important;
 }
+
 li[role="option"],
 div[role="option"],
 [data-baseweb="menu"] li,
 [data-baseweb="menu"] li * {
     background-color: var(--surface) !important;
+    background: var(--surface) !important;
     color: var(--text) !important;
     -webkit-text-fill-color: var(--text) !important;
 }
+
 li[role="option"]:hover,
 div[role="option"]:hover,
 li[role="option"][aria-selected="true"],
 div[role="option"][aria-selected="true"] {
     background-color: var(--line) !important;
+    background: var(--line) !important;
     color: var(--accent) !important;
     -webkit-text-fill-color: var(--accent) !important;
 }
-.stApp [data-baseweb="input"],
-.stApp [data-baseweb="input"] > div,
-.stApp [data-baseweb="base-input"],
-.stApp [data-baseweb="base-input"] > div,
-.stApp [data-baseweb="textarea"],
-.stApp [data-baseweb="textarea"] > div {
-    background-color: var(--surface) !important;
-    color: var(--text) !important;
-    border-color: var(--line) !important;
-}
-.stApp input,
-.stApp textarea {
-    background-color: transparent !important;
-    color: var(--text) !important;
-    -webkit-text-fill-color: var(--text) !important;
-}
+
+/* 검색창 플레이스홀더 */
 .stApp input::placeholder,
 .stApp textarea::placeholder {
     color: var(--muted) !important;
     -webkit-text-fill-color: var(--muted) !important;
     opacity: 1 !important;
 }
+
+/* 검색 폼 제출 버튼 */
 .stApp [data-testid="stFormSubmitButton"] button,
 .stApp .st-key-global_search_form button {
     background-color: var(--surface) !important;
+    background: var(--surface) !important;
     color: var(--text) !important;
     border: 1px solid var(--line) !important;
 }
