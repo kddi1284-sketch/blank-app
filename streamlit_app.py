@@ -3526,3 +3526,218 @@ div[role="option"][aria-selected="true"] * {{
     -webkit-text-fill-color: {FIX_ACCENT} !important;
 }}
 </style>""", unsafe_allow_html=True)
+
+
+# ==============================================================================
+# CINE HUB V29 — Differentiated Hub Features (Non-Destructive Additive Layer)
+# 1. 종료 예정작(Leaving Soon) 알림 & 우선순위
+# 2. 크로스 플랫폼 유니버스 통합 트래킹 (OTT 환승 구간 시각화)
+# ==============================================================================
+
+V29_LEAVING_SOON_CATALOG = {
+    157336: ('Netflix', 5, '이달 말 판권 만료 예정'),
+    496243: ('TVING', 7, '독점 스트리밍 종료 임박'),
+    372058: ('Watcha', 4, '월말 서비스 종료 예정'),
+    129:    ('Netflix', 9, '지브리 시즌 계약 만료 임박'),
+    27205:  ('Coupang Play', 6, '이달 말 공개 종료'),
+    244786: ('Watcha', 3, 'D-3 판권 종료 임박'),
+    313369: ('Disney+', 8, '이달 말 스트리밍 종료'),
+    635302: ('LAFTEL', 6, '판권 갱신 대기 · 종료 예정'),
+    122906: ('Wavve', 5, '월말 서비스 종료'),
+    603:    ('Netflix', 10, '이달 말 공개 종료'),
+}
+
+st.markdown("""<style>
+.v29-leaving-banner{border:1px solid #ff736655;border-left:4px solid #ff7366;background:var(--surface);border-radius:8px;padding:16px 18px;margin:12px 0 14px}
+.v29-leaving-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.v29-leaving-head strong{font-size:17px;color:var(--text);letter-spacing:-.4px}
+.v29-leaving-pill{background:#b93d35;color:#fff;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;letter-spacing:.3px}
+.v29-transfer-box{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:14px 16px;margin:8px 0 12px}
+.v29-ott-node{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:6px;font-size:12px;font-weight:750;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+.v29-ott-node.switch{border-color:#ff7366;box-shadow:0 0 0 1px #ff736644}
+.v29-ott-warn{font-size:11.5px;color:#ff9b91;font-weight:750;margin:8px 0 4px;padding:4px 10px;border-left:3px solid #ff7366;background:rgba(255,115,102,.08);border-radius:0 4px 4px 0}
+</style>""", unsafe_allow_html=True)
+
+def _v29_get_leaving_soon_items():
+    """찜 목록과 전체 카탈로그에서 종료 예정작(D-10 이내)을 추출해 마감 임박순(1순위)으로 정렬합니다."""
+    pool = {}
+    for m in demo_catalog():
+        pool[int(m['id'])] = m
+    for mid, m in st.session_state.get('saved_films', {}).items():
+        pool[int(mid)] = m
+    for mid, m in st.session_state.get('recent_films', {}).items():
+        pool[int(mid)] = m
+
+    urgent = []
+    seen_ids = set(st.session_state.get('seen_films', {}).keys())
+    saved_ids = set(st.session_state.get('saved_films', {}).keys())
+
+    for mid, (ott_name, d_left, note) in V29_LEAVING_SOON_CATALOG.items():
+        if mid in seen_ids:
+            continue
+        item = pool.get(mid)
+        if not item:
+            continue
+        is_saved = mid in saved_ids
+        # 찜한 작품이면서 마감 임박할수록 감상 1순위로 자동 배치
+        priority_score = (0 if is_saved else 100) + d_left
+        urgent.append((priority_score, d_left, ott_name, note, is_saved, item))
+
+    urgent.sort(key=lambda x: (x[0], x[1]))
+    return urgent
+
+def _v29_render_leaving_soon_hub(compact=False):
+    urgent = _v29_get_leaving_soon_items()
+    if not urgent:
+        return
+    saved_urgent = [u for u in urgent if u[4]]
+    display_list = urgent[:3] if compact else urgent[:6]
+
+    st.markdown(
+        f'<div class="v29-leaving-banner">'
+        f'<div class="v29-leaving-head">'
+        f'<strong>⏰ {esc(tr("종료 예정작 (Leaving Soon) · 감상 1순위 알림", "Leaving Soon · Priority Watch Alerts", "配信終了予定 · 優先視聴アラート", "即将下线 · 优先观看提醒"))}</strong>'
+        f'<span class="v29-leaving-pill">{esc(tr(f"찜한 마감 임박 {len(saved_urgent)}편" if saved_urgent else f"이달 말 종료 {len(urgent)}편", f"{len(saved_urgent)} Watchlist Expiring" if saved_urgent else f"{len(urgent)} Leaving Soon", f"終了間近 {len(urgent)}作品", f"即将下线 {len(urgent)}部"))}</span>'
+        f'</div>'
+        f'<div style="font-size:12.5px;color:var(--muted);line-height:1.55;">'
+        f'{esc(tr("단일 OTT가 숨기는 판권 만료 예정작을 먼저 포착해 마감 임박 뱃지와 함께 감상 우선순위 1순위로 자동 배치합니다.", "Spots expiring streaming rights before they vanish and ranks them #1 in your queue.", "配信終了間近の作品を自動検出し、視聴優先度1位に配置します。", "提前捕捉即将下线的版权作品，自动排入观看第1顺位。"))}'
+        f'</div></div>',
+        unsafe_allow_html=True
+    )
+
+    cols = st.columns(min(3, len(display_list)))
+    for idx, (_, d_left, ott_name, note, is_saved, item) in enumerate(display_list):
+        with cols[idx % 3]:
+            badge_txt = f"🔥 D-{d_left} · {ott_name}" + (" · 찜 1순위" if is_saved else "")
+            st.markdown(
+                f"<div style='background:#b93d35;color:#fff;font-size:11px;font-weight:800;padding:4px 9px;border-radius:5px 5px 0 0;text-align:center;'>"
+                f"{esc(badge_txt)}</div>",
+                unsafe_allow_html=True
+            )
+            clickable_art(card(item), item, f'v29_leave_{item["id"]}_{idx}', wishlist=True)
+            st.caption(f"📌 {note}")
+
+def _v29_resolve_series_ott_route(sg_id):
+    """시리즈 입문 가이드(STARTER_GUIDES)의 각 작품별 국내 OTT를 조회하고 플랫폼 환승 구간을 계산합니다."""
+    if sg_id not in STARTER_GUIDES:
+        return []
+    names, category, description, main, extra = STARTER_GUIDES[sg_id]
+    all_rows = main + extra
+    demo_ott_fallback = {
+        'dragon_ball': ['LAFTEL · Netflix', 'LAFTEL', 'TVING · LAFTEL', 'Netflix', 'Coupang Play', 'LAFTEL', 'LAFTEL', 'Netflix · LAFTEL'],
+        'naruto': ['Netflix · LAFTEL', 'Netflix · Watcha · LAFTEL', 'LAFTEL', 'Netflix · TVING'],
+        'demon_slayer': ['Netflix · TVING · LAFTEL', 'TVING · LAFTEL'],
+        'jujutsu': ['Netflix · TVING · LAFTEL', 'Netflix · Coupang Play'],
+        'evangelion': ['Netflix', 'Netflix', 'Prime Video', 'Prime Video', 'Prime Video', 'Prime Video'],
+        'digimon': ['LAFTEL', 'LAFTEL', 'Watcha · LAFTEL', 'LAFTEL', 'TVING · LAFTEL'],
+        'harry_potter': ['Coupang Play · Watcha'] * 8 + ['Netflix · Coupang Play'] * 3,
+        'lotr': ['Netflix · Watcha', 'Netflix · Watcha', 'Netflix · Watcha', 'Prime Video', 'Prime Video', 'Prime Video'],
+        'star_wars': ['Disney+'] * 9,
+        'dark_knight': ['Netflix · Coupang Play', 'Netflix · Coupang Play', 'Netflix · Coupang Play', 'Coupang Play'],
+        'matrix': ['Netflix', 'Netflix', 'Netflix', 'Coupang Play', 'Watcha'],
+        'jurassic': ['Netflix', 'Netflix', 'Netflix', 'TVING', 'TVING', 'Netflix · TVING'],
+    }
+    fb_list = demo_ott_fallback.get(sg_id, ['Netflix', 'TVING', 'LAFTEL'])
+    eng = public_engine() if KEY else None
+    route = []
+    for idx, row in enumerate(all_rows):
+        m_disp = guide_display(row)
+        ott_label = fb_list[idx % len(fb_list)]
+        if KEY and eng:
+            resolved_m = guide_resolve(KEY, row, eng)
+            if resolved_m:
+                m_disp = guide_display(row, resolved_m)
+                _, reg = plan_fetch_providers(resolved_m, eng)
+                flat = [p.get('provider_name') for p in (reg or {}).get('flatrate', []) if p.get('provider_name')]
+                if flat:
+                    ott_label = ' · '.join(flat[:3])
+        route.append({
+            'step': idx + 1,
+            'is_extra': idx >= len(main),
+            'role': GUIDE_ROLES[row[4]][L],
+            'title': label(m_disp),
+            'year': row[3],
+            'ott': ott_label,
+            'movie': m_disp
+        })
+    return route
+
+def _v29_render_cross_platform_universe_tracker():
+    """크로스 플랫폼 유니버스 통합 트래킹: 시리즈 정주행 중 OTT가 바뀌는 환승 구간을 시각화합니다."""
+    section(
+        tr('🧭 크로스 플랫폼 유니버스 통합 트래킹 (OTT 환승 구간 시각화)', '🧭 Cross-Platform Universe Tracker (OTT Handoff Map)', '🧭 クロスプラットフォーム視聴ルート可視化', '🧭 跨平台系列追剧路线图'),
+        tr('시리즈 정주행 중 플랫폼이 바뀌는 환승 지점을 한눈에 파악해 불필요한 중복 결제를 막습니다.', 'Visualize where a franchise switches streaming platforms so you never subscribe blindly.', 'シリーズ視聴中に配信先が切り替わる乗り換え地点を可視化します。', '直观展示系列观看过程中流媒体平台切换节点，避免盲目重复订阅。'),
+        tag='CROSS-OTT TRACKER'
+    )
+    guide_keys = list(STARTER_GUIDES.keys())
+    default_idx = guide_keys.index('demon_slayer') if 'demon_slayer' in guide_keys else 0
+    picked_sg = st.selectbox(
+        tr('트래킹할 프랜차이즈 · 유니버스 선택', 'Select franchise / universe to track', 'トラッキングするシリーズを選択', '选择要追踪的系列宇宙'),
+        guide_keys,
+        index=default_idx,
+        format_func=lambda k: f"{STARTER_GUIDES[k][0][L]} ({'애니' if STARTER_GUIDES[k][1]=='anime' else '영화'})",
+        key='v29_universe_select'
+    )
+    route = _v29_resolve_series_ott_route(picked_sg)
+    if not route:
+        return
+
+    transfers = 0
+    unique_otts = []
+    for i, node in enumerate(route):
+        primary_ott = node['ott'].split('·')[0].strip()
+        if primary_ott not in unique_otts:
+            unique_otts.append(primary_ott)
+        if i > 0 and primary_ott != route[i - 1]['ott'].split('·')[0].strip():
+            transfers += 1
+
+    st.markdown(
+        f'<div class="v29-transfer-box">'
+        f'<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">'
+        f'<b>🎬 {esc(STARTER_GUIDES[picked_sg][0][L])} — {esc(tr(f"총 {len(route)}단계 정주행 경로", f"{len(route)}-Step Franchise Route", f"全{len(route)}ステップ視聴ルート", f"共{len(route)}步追剧路线"))}</b>'
+        f'<span class="v29-leaving-pill" style="background:{"#b93d35" if transfers>0 else "#2e7d32"};">'
+        f'{esc(tr(f"OTT 환승 {transfers}회 필요" if transfers>0 else "단일 OTT 완주 가능", f"{transfers} OTT Switch(es)" if transfers>0 else "Single OTT Complete", f"配信切替 {transfers}回" if transfers>0 else "単一配信で完走可能", f"需切换平台 {transfers}次" if transfers>0 else "单一平台可看完"))}'
+        f'</span></div>'
+        f'<div style="font-size:12px;color:var(--muted);margin-top:4px;">'
+        f'{esc(tr("필요 플랫폼 요약", "Platforms involved", "必要な配信先", "涉及平台"))}: <b>{esc(" → ".join(unique_otts))}</b></div>'
+        f'</div>',
+        unsafe_allow_html=True
+    )
+
+    for i, node in enumerate(route):
+        prev_primary = route[i - 1]['ott'].split('·')[0].strip() if i > 0 else node['ott'].split('·')[0].strip()
+        curr_primary = node['ott'].split('·')[0].strip()
+        is_switch = (i > 0 and curr_primary != prev_primary)
+
+        if is_switch:
+            st.markdown(
+                f'<div class="v29-ott-warn">🔀 {esc(tr(f"[OTT 환승 구간] {prev_primary} → {curr_primary} 플랫폼 이동 필요!", f"[OTT Handoff] Switch from {prev_primary} to {curr_primary}!", f"[配信乗り換え] {prev_primary} → {curr_primary} へ移動", f"[平台切换点] 需从 {prev_primary} 切换至 {curr_primary}！"))}</div>',
+                unsafe_allow_html=True
+            )
+
+        c1, c2 = st.columns([6.5, 3.5], vertical_alignment='center')
+        extra_tag = f" · {tr('외전/별도','Extra','外伝','外传')}" if node['is_extra'] else ''
+        c1.markdown(
+            f"<div style='padding:8px 0;border-bottom:1px solid var(--line);'>"
+            f"<span style='color:var(--accent);font-weight:850;font-size:12px;'>STEP {node['step']:02d}</span> "
+            f"<b style='font-size:14.5px;color:var(--text);'>{esc(node['title'])}</b> "
+            f"<span style='font-size:12px;color:var(--muted);'>({node['year']} · {esc(node['role'])}{esc(extra_tag)})</span>"
+            f"</div>",
+            unsafe_allow_html=True
+        )
+        c2.markdown(
+            f'<div class="v29-ott-node {"switch" if is_switch else ""}" style="width:100%;justify-content:center;">'
+            f'📺 {esc(node["ott"])}'
+            f'</div>',
+            unsafe_allow_html=True
+        )
+
+# 홈 화면 · 감상 플랜 · 보관함 화면에 기존 코드 변경 없이 비파괴적으로 표시
+if not st.session_state.get('active_film'):
+    _curr_nav = st.session_state.get('main_nav')
+    if _curr_nav == 'home':
+        _v29_render_leaving_soon_hub(compact=True)
+        _v29_render_cross_platform_universe_tracker()
+    elif _curr_nav in ('taste', 'library'):
+        _v29_render_leaving_soon_hub(compact=False)
+        _v29_render_cross_platform_universe_tracker()
